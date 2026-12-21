@@ -58,6 +58,60 @@ object BitmapDecoderCompat {
 		}
 	}
 
+	/**
+	 * Decodes a translation working copy with a hard pixel limit. ImageDecoder/BitmapFactory
+	 * subsample during decoding, avoiding a full-resolution allocation for extremely tall pages.
+	 */
+	@Blocking
+	fun decodeScaled(stream: InputStream, type: MimeType?, maxPixels: Long): Bitmap {
+		require(maxPixels > 0L) { "maxPixels must be positive." }
+		val bytes = stream.toByteBuffer()
+		val byteBuffer = bytes.duplicate()
+		if (type?.subtype == FORMAT_AVIF || AvifDecoder.isAvifImage(byteBuffer.duplicate())) {
+			val info = Info()
+			if (!AvifDecoder.getInfo(byteBuffer, byteBuffer.remaining(), info)) {
+				throw ImageDecodeException(null, FORMAT_AVIF)
+			}
+			if (info.width.toLong() * info.height.toLong() > maxPixels) {
+				throw ImageTooLargeException()
+			}
+			return decodeAvif(byteBuffer)
+		}
+
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+			return ImageDecoder.decodeBitmap(ImageDecoder.createSource(byteBuffer)) { decoder, info, _ ->
+				val pixels = info.size.width.toLong() * info.size.height.toLong()
+				if (pixels > maxPixels) {
+					val sample = kotlin.math.ceil(kotlin.math.sqrt(pixels.toDouble() / maxPixels))
+						.toInt().coerceAtLeast(2)
+					decoder.setTargetSampleSize(sample)
+				}
+			}
+		}
+
+		val data = ByteArray(byteBuffer.remaining()).also { byteBuffer.get(it) }
+		val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+		BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
+		if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+			throw ImageDecodeException(null, type?.subtype)
+		}
+		val options = BitmapFactory.Options().apply {
+			inSampleSize = calculateSampleSize(bounds.outWidth, bounds.outHeight, maxPixels)
+		}
+		return checkBitmapNotNull(
+			BitmapFactory.decodeByteArray(data, 0, data.size, options),
+			type?.subtype,
+		)
+	}
+
+	private fun calculateSampleSize(width: Int, height: Int, maxPixels: Long): Int {
+		var sample = 1
+		while ((width.toLong() / sample) * (height.toLong() / sample) > maxPixels) {
+			sample *= 2
+		}
+		return sample
+	}
+
 	@Blocking
 	fun createRegionDecoder(inoutStream: InputStream): BitmapRegionDecoder? = try {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -120,3 +174,5 @@ object BitmapDecoderCompat {
 		}
 	}
 }
+
+class ImageTooLargeException : Exception("The image is too large for safe translation on this device.")
