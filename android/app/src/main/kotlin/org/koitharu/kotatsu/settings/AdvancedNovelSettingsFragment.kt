@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.settings
 
+import androidx.compose.ui.res.stringResource
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -95,11 +96,11 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 
 	SettingsScaffold {
 		item {
-			SettingsGroup(title = "Novel downloads") {
+			SettingsGroup(title = stringResource(R.string.settings_novel_downloads)) {
 				item { pos ->
 					SwitchSettingsItem(
-						title = "Enable throttling",
-						subtitle = "Add delays between requests to a source to avoid rate limiting",
+						title = stringResource(R.string.settings_novel_enable_throttling),
+						subtitle = stringResource(R.string.settings_novel_enable_throttling_summary),
 						checked = throttle,
 						onCheckedChange = { throttle = it },
 						icon = R.drawable.ic_download,
@@ -108,7 +109,7 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 				}
 				item { pos ->
 					SliderSettingsItem(
-						title = "Requests before delay",
+						title = stringResource(R.string.settings_novel_requests_before_delay),
 						value = burst.coerceIn(1, 20),
 						valueFrom = 1,
 						valueTo = 20,
@@ -120,7 +121,7 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 				}
 				item { pos ->
 					SliderSettingsItem(
-						title = "Request delay",
+						title = stringResource(R.string.settings_novel_request_delay),
 						value = delayMs.coerceIn(0, 10_000),
 						valueFrom = 0,
 						valueTo = 10_000,
@@ -133,7 +134,7 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 				}
 				item { pos ->
 					SliderSettingsItem(
-						title = "Parallel novel updates",
+						title = stringResource(R.string.settings_novel_parallel_updates),
 						value = parallel.coerceIn(1, 15),
 						valueFrom = 1,
 						valueTo = 15,
@@ -146,10 +147,10 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
-			SettingsGroup(title = "Mass import") {
+			SettingsGroup(title = stringResource(R.string.settings_novel_mass_import)) {
 				item { pos ->
 					SliderSettingsItem(
-						title = "Concurrent mass imports",
+						title = stringResource(R.string.settings_novel_concurrent_mass_imports),
 						value = massImports.coerceIn(1, 30),
 						valueFrom = 1,
 						valueTo = 30,
@@ -160,7 +161,7 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 				}
 				item { pos ->
 					SliderSettingsItem(
-						title = "Skip source on consecutive errors",
+						title = stringResource(R.string.settings_novel_skip_source_errors),
 						value = skipErrors.coerceIn(0, 20),
 						valueFrom = 0,
 						valueTo = 20,
@@ -174,11 +175,11 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
-			SettingsGroup(title = "Per-extension overrides") {
+			SettingsGroup(title = stringResource(R.string.settings_novel_extension_overrides)) {
 				item { pos ->
 					ActionSettingsItem(
-						title = "Manage source overrides",
-						subtitle = "${overrides.size} override(s) configured. Overrides take priority over the global delay.",
+						title = stringResource(R.string.settings_novel_manage_source_overrides),
+						subtitle = stringResource(R.string.settings_novel_override_count, overrides.size),
 						onClick = { showSourcePicker = true },
 						shape = pos.shape,
 					)
@@ -187,11 +188,11 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
-			SettingsGroup(title = "Translation") {
+			SettingsGroup(title = stringResource(R.string.settings_novel_translation)) {
 				item { pos ->
 					SwitchSettingsItem(
-						title = "Enable translation",
-						subtitle = "Allow translating novel chapters",
+						title = stringResource(R.string.settings_novel_enable_translation),
+						subtitle = stringResource(R.string.settings_novel_enable_translation_summary),
 						checked = translate,
 						onCheckedChange = { translate = it },
 						shape = pos.shape,
@@ -199,7 +200,7 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 				}
 				item { pos ->
 					ListSettingsItem(
-						title = "Translation engine",
+						title = stringResource(R.string.settings_novel_translation_engine),
 						entries = listOf("Google Translate (Scraper)"),
 						entryValues = listOf("google_scraper"),
 						selectedValue = engine,
@@ -210,7 +211,7 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 				}
 				item { pos ->
 					ListSettingsItem(
-						title = "Source language",
+						title = stringResource(R.string.settings_novel_source_language),
 						entries = listOf("Auto-detect") + LANGUAGE_NAMES,
 						entryValues = listOf("auto") + LANGUAGE_CODES,
 						selectedValue = sourceLang,
@@ -221,7 +222,7 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 				}
 				item { pos ->
 					ListSettingsItem(
-						title = "Target language",
+						title = stringResource(R.string.settings_novel_target_language),
 						entries = LANGUAGE_NAMES,
 						entryValues = LANGUAGE_CODES,
 						selectedValue = targetLang,
@@ -232,8 +233,8 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 				}
 				item { pos ->
 					SwitchSettingsItem(
-						title = "Auto-download before translating",
-						subtitle = "Download chapter content if not already available",
+						title = stringResource(R.string.settings_novel_auto_download),
+						subtitle = stringResource(R.string.settings_novel_auto_download_summary),
 						checked = autoDownload,
 						onCheckedChange = { autoDownload = it },
 						shape = pos.shape,
@@ -242,8 +243,8 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 				}
 				item { pos ->
 					SwitchSettingsItem(
-						title = "Auto-translate downloads",
-						subtitle = "Translate chapters as they finish downloading",
+						title = stringResource(R.string.settings_novel_auto_translate_downloads),
+						subtitle = stringResource(R.string.settings_novel_auto_translate_downloads_summary),
 						checked = autoTranslateDownloads,
 						onCheckedChange = { autoTranslateDownloads = it },
 						shape = pos.shape,
@@ -259,7 +260,7 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 			showSourcePicker = false
 		} else {
 			ChoiceDialog(
-				title = "Choose a source",
+				title = stringResource(R.string.settings_novel_choose_source),
 				entries = novelSources.map { source ->
 					val ms = overrides[source.name]
 					source.getTitle(context) + (ms?.let { " ($it ms)" } ?: "")
@@ -272,7 +273,7 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 	}
 	editingSource?.let { name ->
 		TextInputDialog(
-			title = "Request delay (ms)",
+			title = stringResource(R.string.settings_novel_request_delay_ms),
 			initialValue = overrides[name]?.toString().orEmpty(),
 			hint = "Empty = use the global delay",
 			onConfirm = { text ->
