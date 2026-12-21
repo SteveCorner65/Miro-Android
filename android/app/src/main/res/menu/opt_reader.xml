@@ -18,6 +18,13 @@
 		app:showAsAction="always" />
 
 	<item
+		android:id="@+id/action_translate_page"
+		android:icon="@drawable/ic_translate"
+		android:title="@string/translate_page"
+		android:visible="false"
+		app:showAsAction="ifRoom" />
+
+	<item
 		android:id="@+id/action_bookmark"
 		android:icon="@drawable/ic_bookmark"
 		android:title="@string/bookmark_add"
