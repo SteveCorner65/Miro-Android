@@ -19,7 +19,6 @@
 
 	<item
 		android:id="@+id/action_translate_page"
-		android:icon="@drawable/ic_translate"
 		android:title="@string/translate_page"
 		android:visible="false"
 		app:showAsAction="ifRoom" />
