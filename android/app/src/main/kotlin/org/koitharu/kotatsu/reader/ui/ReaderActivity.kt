@@ -1110,7 +1110,7 @@ class ReaderActivity :
 				if (
 					readerManager.currentReader !== reader ||
 					currentPage?.chapterId != requestedPage.chapterId ||
-					currentPage.page != requestedPage.page
+					currentPage?.page != requestedPage.page
 				) {
 					progress.dismiss()
 					Snackbar.make(viewBinding.container, R.string.translation_page_changed, Snackbar.LENGTH_LONG)
