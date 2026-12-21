@@ -16,6 +16,9 @@ import com.google.mlkit.nl.translate.TranslateRemoteModel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.Closeable
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,77 +26,136 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * On-device English-to-Arabic manga text pipeline.
- * OCR uses the bundled Latin recognizer and works offline. The translation model
- * must be downloaded once before translation can work offline.
+ * On-device English-to-Arabic manga translation.
+ * OCR is bundled with the app. The Arabic translation model is downloaded on demand.
  */
 @Singleton
 class LocalMangaTranslationEngine @Inject constructor() : Closeable {
 
-	data class RecognizedLine(
-		val text: String,
-		val bounds: Rect,
-	)
+    data class RecognizedBlock(
+        val text: String,
+        val bounds: Rect,
+    )
 
-	private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-	private val translatorMutex = Mutex()
-	private val modelManager = RemoteModelManager.getInstance()
-	private val arabicModel = TranslateRemoteModel.Builder(TranslateLanguage.ARABIC).build()
-	private val translatorDelegate = lazy {
-		Translation.getClient(
-			TranslatorOptions.Builder()
-				.setSourceLanguage(TranslateLanguage.ENGLISH)
-				.setTargetLanguage(TranslateLanguage.ARABIC)
-				.build(),
-		)
-	}
-	private val translator: Translator get() = translatorDelegate.value
+    data class PageTranslationResult(
+        val bitmap: Bitmap,
+        val translatedBlocks: Int,
+        val skippedBlocks: Int,
+        val totalBlocks: Int,
+    )
 
-	suspend fun isTranslationModelDownloaded(): Boolean =
-		modelManager.isModelDownloaded(arabicModel).awaitResult()
+    private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    private val translatorMutex = Mutex()
+    private val modelManager = RemoteModelManager.getInstance()
+    private val arabicModel = TranslateRemoteModel.Builder(TranslateLanguage.ARABIC).build()
+    private val translatorDelegate = lazy {
+        Translation.getClient(
+            TranslatorOptions.Builder()
+                .setSourceLanguage(TranslateLanguage.ENGLISH)
+                .setTargetLanguage(TranslateLanguage.ARABIC)
+                .build(),
+        )
+    }
+    private val translator: Translator get() = translatorDelegate.value
 
-	/** Downloads the translation model over Wi-Fi; no model is downloaded automatically. */
-	suspend fun downloadTranslationModel() {
-		val conditions = DownloadConditions.Builder().requireWifi().build()
-		translatorMutex.withLock {
-			translator.downloadModelIfNeeded(conditions).awaitResult()
-		}
-	}
+    suspend fun isTranslationModelDownloaded(): Boolean = withTimeout(MODEL_STATUS_TIMEOUT_MS) {
+        modelManager.isModelDownloaded(arabicModel).awaitResult()
+    }
 
-	/** Recognizes English/Latin text and keeps each line's position on the source image. */
-	suspend fun recognize(bitmap: Bitmap): List<RecognizedLine> {
-		require(!bitmap.isRecycled) { "The page bitmap has already been recycled." }
-		val result = recognizer.process(InputImage.fromBitmap(bitmap, 0)).awaitResult()
-		return result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
-			val bounds = line.boundingBox ?: return@mapNotNull null
-			val value = line.text.trim()
-			if (value.isEmpty()) null else RecognizedLine(value, Rect(bounds))
-		}
-	}
+    /**
+     * The user explicitly starts this download, so Wi-Fi is recommended but not mandatory.
+     * A timeout prevents the settings UI from remaining in a permanent busy state.
+     */
+    suspend fun downloadTranslationModel() = withTimeout(MODEL_DOWNLOAD_TIMEOUT_MS) {
+        translatorMutex.withLock {
+            val conditions = DownloadConditions.Builder().build()
+            translator.downloadModelIfNeeded(conditions).awaitResult()
+            check(isTranslationModelDownloaded()) {
+                "The Arabic translation model was not found after download completed."
+            }
+        }
+    }
 
-	/** Translates lines separately so each result keeps its matching source bounds. */
-	suspend fun translate(lines: List<String>): List<String> = translatorMutex.withLock {
-		lines.map { line ->
-			if (line.isBlank()) "" else translator.translate(line.trim()).awaitResult()
-		}
-	}
+    /** Recognizes whole text blocks so translation retains more sentence context than line-by-line OCR. */
+    suspend fun recognize(bitmap: Bitmap): List<RecognizedBlock> = withTimeout(OCR_TIMEOUT_MS) {
+        require(!bitmap.isRecycled) { "The page bitmap has already been recycled." }
+        val result = recognizer.process(InputImage.fromBitmap(bitmap, 0)).awaitResult()
+        result.textBlocks.mapNotNull { block ->
+            val bounds = block.boundingBox ?: return@mapNotNull null
+            val value = block.text.trim()
+            if (value.isEmpty() || value.none(Char::isLetter)) {
+                null
+            } else {
+                RecognizedBlock(value, Rect(bounds))
+            }
+        }
+    }
 
-	override fun close() {
-		recognizer.close()
-		if (translatorDelegate.isInitialized()) {
-			translator.close()
-		}
-	}
+    /** Translates one OCR block at a time, preserving the matching visual region. */
+    suspend fun translate(blocks: List<String>): List<String> = translatorMutex.withLock {
+        blocks.map { block ->
+            if (block.isBlank()) {
+                ""
+            } else {
+                withTimeout(TRANSLATION_TIMEOUT_MS) {
+                    translator.translate(block.trim()).awaitResult()
+                }
+            }
+        }
+    }
 
-	private suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { continuation ->
-		addOnSuccessListener { value ->
-			if (continuation.isActive) continuation.resume(value)
-		}
-		addOnFailureListener { error ->
-			if (continuation.isActive) continuation.resumeWithException(error)
-		}
-		addOnCanceledListener {
-			continuation.cancel()
-		}
-	}
+    /**
+     * Runs OCR, context-preserving block translation, then safe in-bubble lettering.
+     * Regions whose surrounding background is not sufficiently uniform are left unchanged
+     * instead of risking damage to the artwork.
+     */
+    suspend fun translatePage(bitmap: Bitmap): PageTranslationResult {
+        val blocks = recognize(bitmap)
+        if (blocks.isEmpty()) {
+            throw NoMangaTextFoundException()
+        }
+        val translated = translate(blocks.map { it.text })
+        val rendered = withContext(Dispatchers.Default) {
+            MangaPageRenderer.render(bitmap, blocks, translated)
+        }
+        if (rendered.translatedBlocks == 0) {
+            rendered.bitmap.recycle()
+            throw NoSafeTextRegionsException()
+        }
+        return PageTranslationResult(
+            bitmap = rendered.bitmap,
+            translatedBlocks = rendered.translatedBlocks,
+            skippedBlocks = rendered.skippedBlocks,
+            totalBlocks = rendered.totalBlocks,
+        )
+    }
+
+    override fun close() {
+        recognizer.close()
+        if (translatorDelegate.isInitialized()) {
+            translator.close()
+        }
+    }
+
+    private suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { continuation ->
+        addOnSuccessListener { value ->
+            if (continuation.isActive) continuation.resume(value)
+        }
+        addOnFailureListener { error ->
+            if (continuation.isActive) continuation.resumeWithException(error)
+        }
+        addOnCanceledListener {
+            continuation.cancel()
+        }
+    }
+
+    companion object {
+        private const val MODEL_STATUS_TIMEOUT_MS = 30_000L
+        private const val MODEL_DOWNLOAD_TIMEOUT_MS = 10 * 60_000L
+        private const val OCR_TIMEOUT_MS = 90_000L
+        private const val TRANSLATION_TIMEOUT_MS = 45_000L
+    }
 }
+
+class NoMangaTextFoundException : Exception("No readable text was detected on this page.")
+class NoSafeTextRegionsException : Exception("Text was detected, but no region could be lettered without risking artwork damage.")
