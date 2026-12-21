@@ -241,10 +241,10 @@ private fun NovelReaderScreen(
 		Box(modifier = Modifier.weight(1f)) {
 			SettingsScaffold {
 				item {
-					SettingsGroup(title = "Reading") {
+					SettingsGroup(title = stringResource(R.string.settings_group_novel_reading)) {
 						item { pos ->
 							SegmentedSettingsItem(
-								title = "Reading mode",
+								title = stringResource(R.string.settings_novel_reading_mode),
 								labels = listOf("Scroll", "Paged"),
 								selectedIndex = if (isScroll) 0 else 1,
 								onSelected = { readingMode = if (it == 0) "scroll" else "paged" },
@@ -254,7 +254,7 @@ private fun NovelReaderScreen(
 						}
 						item { pos ->
 							SegmentedSettingsItem(
-								title = "Scroll style",
+								title = stringResource(R.string.settings_novel_scroll_style),
 								subtitle = if (scrollStyle == "overscroll") {
 									"One chapter at a time; pull past the end for the next one"
 								} else {
@@ -271,11 +271,11 @@ private fun NovelReaderScreen(
 				}
 				item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 				item {
-					SettingsGroup(title = "Advanced chapter header") {
+					SettingsGroup(title = stringResource(R.string.settings_novel_advanced_chapter_header)) {
 						item { pos ->
 							SwitchSettingsItem(
-								title = "Chapter header",
-								subtitle = "Show the chapter number and title above each chapter",
+								title = stringResource(R.string.settings_novel_chapter_header),
+								subtitle = stringResource(R.string.settings_novel_chapter_header_summary),
 								checked = chapterHeader,
 								onCheckedChange = { chapterHeader = it },
 								shape = pos.shape,
@@ -284,8 +284,8 @@ private fun NovelReaderScreen(
 						}
 						item { pos ->
 							SwitchSettingsItem(
-								title = "Name only",
-								subtitle = "Remove the chapter number from the header title",
+								title = stringResource(R.string.settings_novel_name_only),
+								subtitle = stringResource(R.string.settings_novel_remove_chapter_number_summary),
 								checked = headerNameOnly,
 								onCheckedChange = { headerNameOnly = it },
 								shape = pos.shape,
@@ -295,8 +295,8 @@ private fun NovelReaderScreen(
 						item { pos ->
 							val modes = listOf("off", "number", "name", "both")
 							SegmentedSettingsItem(
-								title = "Remove redundancy",
-								subtitle = "Remove the chapter number, name or both when the text repeats it at the top",
+								title = stringResource(R.string.settings_novel_remove_redundancy),
+								subtitle = stringResource(R.string.settings_novel_remove_redundancy_summary),
 								labels = listOf("Off", "Number", "Name", "Both"),
 								selectedIndex = modes.indexOf(removeRedundancy).coerceAtLeast(0),
 								onSelected = { removeRedundancy = modes[it] },
@@ -308,10 +308,10 @@ private fun NovelReaderScreen(
 				}
 				item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 				item {
-					SettingsGroup(title = "Text") {
+					SettingsGroup(title = stringResource(R.string.settings_novel_text)) {
 						item { pos ->
 							SliderSettingsItem(
-								title = "Font size",
+								title = stringResource(R.string.settings_novel_font_size),
 								value = fontSize.coerceIn(50, 200),
 								valueFrom = 50,
 								valueTo = 200,
@@ -323,7 +323,7 @@ private fun NovelReaderScreen(
 						}
 						item { pos ->
 							ListSettingsItem(
-								title = "Font",
+								title = stringResource(R.string.settings_novel_font),
 								entries = fontLabels,
 								entryValues = fontValues,
 								selectedValue = fontFamily,
@@ -333,7 +333,7 @@ private fun NovelReaderScreen(
 						}
 						item { pos ->
 							SliderSettingsItem(
-								title = "Line height",
+								title = stringResource(R.string.settings_novel_line_height),
 								value = lineHeight.coerceIn(100, 240),
 								valueFrom = 100,
 								valueTo = 240,
@@ -345,7 +345,7 @@ private fun NovelReaderScreen(
 						}
 						item { pos ->
 							SliderSettingsItem(
-								title = "Letter spacing",
+								title = stringResource(R.string.settings_novel_letter_spacing),
 								value = letterSpacing.coerceIn(-5, 15),
 								valueFrom = -5,
 								valueTo = 15,
@@ -357,7 +357,7 @@ private fun NovelReaderScreen(
 						}
 						item { pos ->
 							SliderSettingsItem(
-								title = "Paragraph spacing",
+								title = stringResource(R.string.settings_novel_paragraph_spacing),
 								value = paragraphSpacing.coerceIn(-32, 48),
 								valueFrom = -32,
 								valueTo = 48,
@@ -369,7 +369,7 @@ private fun NovelReaderScreen(
 						}
 						item { pos ->
 							SliderSettingsItem(
-								title = "Paragraph indent",
+								title = stringResource(R.string.settings_novel_paragraph_indent),
 								value = paragraphIndent.coerceIn(0, 8),
 								valueFrom = 0,
 								valueTo = 8,
@@ -381,7 +381,7 @@ private fun NovelReaderScreen(
 						}
 						item { pos ->
 							SegmentedSettingsItem(
-								title = "Alignment",
+								title = stringResource(R.string.settings_novel_alignment),
 								labels = ALIGN_LABELS,
 								selectedIndex = ALIGN_VALUES.indexOf(textAlign).coerceAtLeast(0),
 								onSelected = { textAlign = ALIGN_VALUES[it] },
@@ -390,7 +390,7 @@ private fun NovelReaderScreen(
 						}
 						item { pos ->
 							SwitchSettingsItem(
-								title = "Hyphenation",
+								title = stringResource(R.string.settings_novel_hyphenation),
 								checked = hyphenation,
 								onCheckedChange = { hyphenation = it },
 								shape = pos.shape,
@@ -398,8 +398,8 @@ private fun NovelReaderScreen(
 						}
 						item { pos ->
 							SwitchSettingsItem(
-								title = "Bionic reading",
-								subtitle = "Bold the first letters of each word",
+								title = stringResource(R.string.settings_novel_bionic_reading),
+								subtitle = stringResource(R.string.settings_novel_bionic_reading_summary),
 								checked = bionic,
 								onCheckedChange = { bionic = it },
 								shape = pos.shape,
@@ -407,8 +407,8 @@ private fun NovelReaderScreen(
 						}
 						item { pos ->
 							SwitchSettingsItem(
-								title = "Publisher style",
-								subtitle = "Use the book's own look instead of the settings above",
+								title = stringResource(R.string.settings_novel_publisher_style),
+								subtitle = stringResource(R.string.settings_novel_publisher_style_summary),
 								checked = publisherStyle,
 								onCheckedChange = { publisherStyle = it },
 								shape = pos.shape,
@@ -418,10 +418,10 @@ private fun NovelReaderScreen(
 				}
 				item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 				item {
-					SettingsGroup(title = "Margins") {
+					SettingsGroup(title = stringResource(R.string.settings_novel_margins)) {
 						item { pos ->
 							SliderSettingsItem(
-								title = "Horizontal margin",
+								title = stringResource(R.string.settings_novel_horizontal_margin),
 								value = horizontalPadding.coerceIn(0, 64),
 								valueFrom = 0,
 								valueTo = 64,
@@ -433,7 +433,7 @@ private fun NovelReaderScreen(
 						}
 						item { pos ->
 							SliderSettingsItem(
-								title = "Vertical margin",
+								title = stringResource(R.string.settings_novel_vertical_margin),
 								value = verticalPadding.coerceIn(0, 112),
 								valueFrom = 0,
 								valueTo = 112,
@@ -445,7 +445,7 @@ private fun NovelReaderScreen(
 						}
 						item { pos ->
 							SliderSettingsItem(
-								title = "Text width",
+								title = stringResource(R.string.settings_novel_text_width),
 								value = maxWidth.coerceIn(0, 900),
 								valueFrom = 0,
 								valueTo = 900,
@@ -459,10 +459,10 @@ private fun NovelReaderScreen(
 				}
 				item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 				item {
-					SettingsGroup(title = "Theme and background") {
+					SettingsGroup(title = stringResource(R.string.settings_novel_theme_background)) {
 						item { pos ->
 							ListSettingsItem(
-								title = "Reading theme",
+								title = stringResource(R.string.settings_novel_reading_theme),
 								entries = THEME_LABELS,
 								entryValues = THEME_VALUES,
 								selectedValue = theme,
@@ -473,7 +473,7 @@ private fun NovelReaderScreen(
 						item { pos ->
 							ActionSettingsItem(
 								title = if (hasBackground) "Change background picture" else "Custom background picture",
-								subtitle = "Shown behind the text in the reader",
+								subtitle = stringResource(R.string.settings_novel_reading_theme_summary),
 								icon = R.drawable.ic_images,
 								shape = pos.shape,
 								onClick = onPickBackground,
@@ -482,7 +482,7 @@ private fun NovelReaderScreen(
 						if (hasBackground) {
 							item { pos ->
 								SliderSettingsItem(
-									title = "Background blur",
+									title = stringResource(R.string.settings_novel_background_blur),
 									value = blur.coerceIn(0, 25),
 									valueFrom = 0,
 									valueTo = 25,
@@ -494,7 +494,7 @@ private fun NovelReaderScreen(
 							}
 							item { pos ->
 								ActionSettingsItem(
-									title = "Remove background picture",
+									title = stringResource(R.string.settings_novel_remove_background_picture),
 									icon = R.drawable.ic_delete,
 									shape = pos.shape,
 									accentColor = MaterialTheme.colorScheme.error,
@@ -506,11 +506,11 @@ private fun NovelReaderScreen(
 				}
 				item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 				item {
-					SettingsGroup(title = "Presets") {
+					SettingsGroup(title = stringResource(R.string.settings_novel_presets)) {
 						item { pos ->
 							ActionSettingsItem(
-								title = "Create preset",
-								subtitle = "Save the current text, layout and theme settings",
+								title = stringResource(R.string.settings_novel_create_preset),
+								subtitle = stringResource(R.string.settings_novel_create_preset_summary),
 								icon = R.drawable.ic_add,
 								shape = pos.shape,
 								onClick = { showCreatePreset = true },
@@ -607,11 +607,11 @@ private fun NovelReaderScreen(
 				}
 				item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 				item {
-					SettingsGroup(title = "More") {
+					SettingsGroup(title = stringResource(R.string.settings_novel_more)) {
 						item { pos ->
 							ActionSettingsItem(
-								title = "Advanced novel settings",
-								subtitle = "Download throttling, update limits and translation",
+								title = stringResource(R.string.advanced_novel_settings),
+								subtitle = stringResource(R.string.settings_novel_advanced_settings_summary),
 								icon = R.drawable.ic_download,
 								shape = pos.shape,
 								onClick = {
@@ -631,7 +631,7 @@ private fun NovelReaderScreen(
 
 	if (showCreatePreset) {
 		TextInputDialog(
-			title = "Create preset",
+			title = stringResource(R.string.settings_novel_create_preset),
 			initialValue = "",
 			hint = "Preset name",
 			onConfirm = {
