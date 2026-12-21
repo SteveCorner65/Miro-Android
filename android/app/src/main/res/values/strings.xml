@@ -2007,6 +2007,8 @@
     <string name="translation_no_text">No readable text was detected on this page.</string>
     <string name="translation_result_title">Translation preview</string>
     <string name="translation_failed">Could not translate this page.</string>
+    <string name="translation_show_original">Show original page</string>
+    <string name="translation_original_restored">Original page restored.</string>
     <string name="translation_in_progress">Translating page…</string>
     <string name="translation_completed">Translated %1$d of %2$d text regions.</string>
     <string name="translation_partial">Translated %1$d of %2$d text regions. %3$d were left unchanged to avoid damaging the artwork.</string>
