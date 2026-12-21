@@ -1982,4 +1982,12 @@
     <string name="settings_downloads_general">General</string>
     <string name="settings_services_general">General</string>
     <string name="settings_services_external">External</string>
+
+    <!-- Remaining settings pages -->
+    <string name="settings_group_network">Network</string>
+    <string name="settings_group_catalog">Extension catalog</string>
+    <string name="settings_group_tracker">Tracker</string>
+    <string name="settings_plugins_discover">Discover and install plugins</string>
+    <string name="settings_plugins_restore_defaults">Restore defaults</string>
+    <string name="settings_plugins_restore_defaults_summary">Restore bundled interfaces and reset the font, icons and startup style</string>
 </resources>
