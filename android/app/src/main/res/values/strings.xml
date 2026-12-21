@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name" translatable="false">Yugen</string>
+    <string name="app_name" translatable="false">Miro</string>
     <string name="local_storage">Local storage</string>
     <string name="favourites">Favorites</string>
     <string name="history">History</string>
@@ -1689,7 +1689,7 @@
     <string name="ds_auto_track_best">Auto-track closest match</string>
     <string name="ds_auto_track_best_summary">Link each new title to the closest match on your tracker without asking. Novels are skipped. Turns off Ask and Exact matches.</string>
     <string name="ds_spotlight_open">Open details</string>
-    <string name="app_name_plain" translatable="false">Yugen</string>
+    <string name="app_name_plain" translatable="false">Miro</string>
     <string name="ds_about_version_beta">v%1$s Beta</string>
     <string name="ds_about_blurb">Yugen is the Android app of the DeepSync project: a reader for manga, anime and light novels with a full novel reader, text-to-speech, tracker sync and a Material 3 Expressive design.</string>
     <string name="ds_about_beta_note">Yugen is in beta (version 0.0.1). Expect rough edges, and please report anything that breaks on GitHub.</string>
