@@ -329,7 +329,7 @@ private fun AppearanceScreen(
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
-			SettingsGroup(title = "Theme") {
+			SettingsGroup(title = stringResource(R.string.settings_appearance_theme)) {
 				item { pos ->
 					PreviewChoiceSettingsItem(
 						title = stringResource(R.string.theme),
