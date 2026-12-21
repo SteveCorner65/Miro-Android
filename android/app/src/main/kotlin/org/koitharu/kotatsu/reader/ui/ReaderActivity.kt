@@ -282,6 +282,7 @@ class ReaderActivity :
         addMenuProvider(
             ReaderMenuProvider(
                 onBookmark = ::onBookmarkClick,
+                onTranslatePage = ::translateCurrentPage,
                 isBookmarkAdded = { viewModel.isBookmarkAdded.value == true },
                 onSearchBook = ::openEpubSearch,
                 onShowUpscalePreview = ::showUpscalePreview,
@@ -1085,8 +1086,8 @@ class ReaderActivity :
 					return@launch
 				}
 				val translated = translationEngine.translate(recognized.map { it.text })
-				val preview = recognized.zip(translated).joinToString("\\n\\n") { (source, target) ->
-					"${source.text}\\n$target"
+				val preview = recognized.zip(translated).joinToString("\n\n") { (source, target) ->
+					"${source.text}\n$target"
 				}
 				AlertDialog.Builder(this@ReaderActivity)
 					.setTitle(R.string.translation_result_title)
