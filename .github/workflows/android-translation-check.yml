@@ -1,0 +1,65 @@
+name: Manga translation verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/local-manga-translation]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-translation-check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manga-translation-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-unit-tests:
+    name: Preview build and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Grant Gradle execute permission
+        run: chmod +x gradlew
+      - name: Run unit tests and build preview APK
+        run: ./gradlew :app:testDebugUnitTest :app:assemblePreview --no-daemon --max-workers=2 --stacktrace
+
+  renderer-instrumentation:
+    name: Android lettering renderer tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Grant Gradle execute permission
+        run: chmod +x gradlew
+      - name: Run renderer tests on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          working-directory: android
+          script: ./gradlew :app:connectedDebugAndroidTest --no-daemon --max-workers=2 --stacktrace
