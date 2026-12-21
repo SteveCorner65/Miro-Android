@@ -128,6 +128,9 @@ class ReaderActivity :
     lateinit var settings: AppSettings
 
     @Inject
+    lateinit var translationEngine: LocalMangaTranslationEngine
+
+    @Inject
     lateinit var tapGridSettings: TapGridSettings
 
     @Inject
