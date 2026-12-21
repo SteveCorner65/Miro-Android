@@ -26,8 +26,8 @@
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/header_brand_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
                 android:layout_gravity="center"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_yugen_logo_header" />
