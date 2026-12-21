@@ -120,9 +120,14 @@ abstract class BasePageHolder<B : ViewBinding>(
 		require(!bitmap.isRecycled) { "The translated page bitmap has been recycled." }
 		val previous = translatedBitmap
 		translatedBitmap = bitmap
-		settings.applyBitmapConfig(ssiv)
-		ssiv.orientation = pageOrientation()
-		ssiv.setImage(ImageSource.bitmap(bitmap))
+		try {
+			settings.applyBitmapConfig(ssiv)
+			ssiv.orientation = pageOrientation()
+			ssiv.setImage(ImageSource.bitmap(bitmap))
+		} catch (error: Throwable) {
+			translatedBitmap = previous
+			throw error
+		}
 		if (previous !== bitmap && previous != null && !previous.isRecycled) {
 			previous.recycle()
 		}
