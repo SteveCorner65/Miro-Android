@@ -70,6 +70,27 @@ jobs:
             ./gradlew :app:assemblePreview --no-daemon --stacktrace
           fi
 
+      - name: Validate APK package, alignment, and signature
+        working-directory: android
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t APKS < <(find app/build/outputs/apk/preview -maxdepth 1 -type f -name '*.apk' | sort)
+          if [ "${#APKS[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one preview APK, found ${#APKS[@]}"
+            exit 1
+          fi
+          APK="${APKS[0]}"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -n "$BUILD_TOOLS"
+          "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | tee /tmp/miro-badging.txt
+          grep -q "package: name='com.kotatsu.deepsync.preview'" /tmp/miro-badging.txt
+          grep -q "sdkVersion:'26'" /tmp/miro-badging.txt
+          unzip -t "$APK" >/dev/null
+          echo "APK validation passed."
+
       - name: Collect APK and compute checksums
         id: apk
         env:
