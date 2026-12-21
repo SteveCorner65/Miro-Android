@@ -108,6 +108,12 @@ abstract class BasePagerReaderFragment : BaseReaderFragment<FragmentReaderPagerB
 		return true
 	}
 
+	override fun isCurrentPageTranslated(): Boolean =
+		(viewBinding?.pager?.findCurrentViewHolder() as? BasePageHolder<*>)?.isPageTranslated() == true
+
+	override fun restoreOriginalPage(): Boolean =
+		(viewBinding?.pager?.findCurrentViewHolder() as? BasePageHolder<*>)?.restoreOriginalPage() == true
+
 	override fun onZoomIn() {
 		(viewBinding?.pager?.findCurrentViewHolder() as? PageHolder)?.onZoomIn()
 	}
