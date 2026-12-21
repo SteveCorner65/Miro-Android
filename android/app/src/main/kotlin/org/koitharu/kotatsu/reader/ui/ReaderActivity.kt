@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.reader.ui
 
 import android.app.AlertDialog
+import android.graphics.Bitmap
 import android.app.assist.AssistContent
 import android.content.Intent
 import android.content.res.Configuration
@@ -50,7 +51,9 @@ import androidx.window.layout.WindowInfoTracker
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.R as materialR
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -167,6 +170,7 @@ class ReaderActivity :
 
     /** State of the Novery-style Compose bars that replace the toolbar/dock for novels. */
     private val novelChrome = NovelChromeState()
+    private var translationJob: Job? = null
 
     // Manga quick settings: an inline panel above the bottom bar (see MangaQuickSettings)
     private var quickSettingsVisible by mutableStateOf(false)
@@ -1069,39 +1073,90 @@ class ReaderActivity :
     }
 
 	private fun translateCurrentPage() {
-		lifecycleScope.launch {
-			if (!translationEngine.isTranslationModelDownloaded()) {
-				Snackbar.make(viewBinding.container, R.string.translation_model_required, Snackbar.LENGTH_LONG)
-					.setAnchorView(viewBinding.toolbarDocked).show()
-				return@launch
-			}
-			val bitmap = readerManager.currentReader?.getCurrentPageBitmap()
-			if (bitmap == null) {
-				Snackbar.make(viewBinding.container, R.string.translation_failed, Snackbar.LENGTH_SHORT)
-					.setAnchorView(viewBinding.toolbarDocked).show()
-				return@launch
-			}
+		if (translationJob?.isActive == true) return
+		val reader = readerManager.currentReader ?: return
+		val requestedPage = reader.getCurrentState() ?: return
+
+		translationJob = lifecycleScope.launch {
+			val progress = Snackbar.make(
+				viewBinding.container,
+				R.string.translation_in_progress,
+				Snackbar.LENGTH_INDEFINITE,
+			).setAnchorView(viewBinding.toolbarDocked)
+			var sourceBitmap: Bitmap? = null
+			var translatedBitmap: Bitmap? = null
+			progress.show()
+
 			try {
-				val recognized = translationEngine.recognize(bitmap)
-				if (recognized.isEmpty()) {
-					Snackbar.make(viewBinding.container, R.string.translation_no_text, Snackbar.LENGTH_SHORT)
+				if (!translationEngine.isTranslationModelDownloaded()) {
+					progress.dismiss()
+					Snackbar.make(viewBinding.container, R.string.translation_model_required, Snackbar.LENGTH_LONG)
 						.setAnchorView(viewBinding.toolbarDocked).show()
 					return@launch
 				}
-				val translated = translationEngine.translate(recognized.map { it.text })
-				val preview = recognized.zip(translated).joinToString("\n\n") { (source, target) ->
-					"${source.text}\n$target"
+
+				sourceBitmap = reader.getCurrentPageBitmap()
+				if (sourceBitmap == null) {
+					progress.dismiss()
+					Snackbar.make(viewBinding.container, R.string.translation_failed, Snackbar.LENGTH_LONG)
+						.setAnchorView(viewBinding.toolbarDocked).show()
+					return@launch
 				}
-				AlertDialog.Builder(this@ReaderActivity)
-					.setTitle(R.string.translation_result_title)
-					.setMessage(preview)
-					.setPositiveButton(android.R.string.ok, null)
-					.show()
-			} catch (e: Exception) {
+
+				val result = translationEngine.translatePage(sourceBitmap!!)
+				translatedBitmap = result.bitmap
+
+				val currentPage = reader.getCurrentState()
+				if (
+					readerManager.currentReader !== reader ||
+					currentPage?.chapterId != requestedPage.chapterId ||
+					currentPage.page != requestedPage.page
+				) {
+					progress.dismiss()
+					Snackbar.make(viewBinding.container, R.string.translation_page_changed, Snackbar.LENGTH_LONG)
+						.setAnchorView(viewBinding.toolbarDocked).show()
+					return@launch
+				}
+
+				if (!reader.showTranslatedBitmap(result.bitmap)) {
+					progress.dismiss()
+					Snackbar.make(viewBinding.container, R.string.translation_failed, Snackbar.LENGTH_LONG)
+						.setAnchorView(viewBinding.toolbarDocked).show()
+					return@launch
+				}
+				translatedBitmap = null // ownership moved to the visible page holder
+
+				progress.dismiss()
+				val message = if (result.skippedBlocks == 0) {
+					getString(R.string.translation_completed, result.translatedBlocks, result.totalBlocks)
+				} else {
+					getString(
+						R.string.translation_partial,
+						result.translatedBlocks,
+						result.totalBlocks,
+						result.skippedBlocks,
+					)
+				}
+				Snackbar.make(viewBinding.container, message, Snackbar.LENGTH_LONG)
+					.setAnchorView(viewBinding.toolbarDocked).show()
+			} catch (cancelled: CancellationException) {
+				throw cancelled
+			} catch (_: org.koitharu.kotatsu.reader.translation.NoMangaTextFoundException) {
+				progress.dismiss()
+				Snackbar.make(viewBinding.container, R.string.translation_no_text, Snackbar.LENGTH_LONG)
+					.setAnchorView(viewBinding.toolbarDocked).show()
+			} catch (_: org.koitharu.kotatsu.reader.translation.NoSafeTextRegionsException) {
+				progress.dismiss()
+				Snackbar.make(viewBinding.container, R.string.translation_no_safe_regions, Snackbar.LENGTH_LONG)
+					.setAnchorView(viewBinding.toolbarDocked).show()
+			} catch (_: Exception) {
+				progress.dismiss()
 				Snackbar.make(viewBinding.container, R.string.translation_failed, Snackbar.LENGTH_LONG)
 					.setAnchorView(viewBinding.toolbarDocked).show()
 			} finally {
-				if (!bitmap.isRecycled) bitmap.recycle()
+				sourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+				translatedBitmap?.takeIf { !it.isRecycled }?.recycle()
+				progress.dismiss()
 			}
 		}
 	}
