@@ -457,7 +457,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		val ctx = requireContext()
 		val accent = ctx.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
 		val tint = android.content.res.ColorStateList.valueOf(accent)
-		binding.header.headerBrandIcon.imageTintList = tint
+		binding.header.headerBrandIcon.imageTintList = null
 		binding.header.headerBrand.background =
 			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerBrand, circle = true)
 				?: org.koitharu.kotatsu.core.ui.widgets.topControlTint(ctx, circle = true)
@@ -488,7 +488,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		binding.header.headerBrandIcon.setImageResource(if (getsu) R.drawable.ic_getsu_crest else R.drawable.ic_yugen_logo_header)
 		binding.ambientCover.imageTintMode = android.graphics.PorterDuff.Mode.SRC_ATOP
 		binding.ambientCover.imageTintList = android.content.res.ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 48))
-		binding.header.headerBrandIcon.imageTintList = android.content.res.ColorStateList.valueOf(accent)
+		binding.header.headerBrandIcon.imageTintList = if (getsu) android.content.res.ColorStateList.valueOf(accent) else null
 		binding.header.headerBrand.background = androidx.core.content.ContextCompat.getDrawable(
 			requireContext(), if (getsu) R.drawable.bg_getsu_header_mark else R.drawable.bg_yugen_frost_circle,
 		)
