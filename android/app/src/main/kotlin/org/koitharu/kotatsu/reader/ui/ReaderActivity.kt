@@ -290,6 +290,7 @@ class ReaderActivity :
             ReaderMenuProvider(
                 onBookmark = ::onBookmarkClick,
                 onTranslatePage = ::translateCurrentPage,
+                isTranslationApplied = { readerManager.currentReader?.isCurrentPageTranslated() == true },
                 isBookmarkAdded = { viewModel.isBookmarkAdded.value == true },
                 onSearchBook = ::openEpubSearch,
                 onShowUpscalePreview = ::showUpscalePreview,
@@ -1075,6 +1076,14 @@ class ReaderActivity :
 	private fun translateCurrentPage() {
 		if (translationJob?.isActive == true) return
 		val reader = readerManager.currentReader ?: return
+		if (reader.isCurrentPageTranslated()) {
+			if (reader.restoreOriginalPage()) {
+				invalidateOptionsMenu()
+				Snackbar.make(viewBinding.container, R.string.translation_original_restored, Snackbar.LENGTH_SHORT)
+					.setAnchorView(viewBinding.toolbarDocked).show()
+			}
+			return
+		}
 		val requestedPage = reader.getCurrentState() ?: return
 		val seriesId = viewModel.getMangaOrNull()?.id
 
@@ -1126,6 +1135,7 @@ class ReaderActivity :
 					return@launch
 				}
 				translatedBitmap = null // ownership moved to the visible page holder
+				invalidateOptionsMenu()
 
 				progress.dismiss()
 				val message = if (result.skippedBlocks == 0) {
