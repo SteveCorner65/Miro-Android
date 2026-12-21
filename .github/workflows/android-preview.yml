@@ -62,7 +62,7 @@ jobs:
           set -euo pipefail
           if [ -f release.keystore ]; then
             ./gradlew :app:assemblePreview --no-daemon --stacktrace \
-              -PRELEASE_STORE_FILE=../release.keystore \
+              -PRELEASE_STORE_FILE="$GITHUB_WORKSPACE/android/release.keystore" \
               -PRELEASE_STORE_PASSWORD="$RELEASE_STORE_PASSWORD" \
               -PRELEASE_KEY_ALIAS="$RELEASE_KEY_ALIAS" \
               -PRELEASE_KEY_PASSWORD="$RELEASE_KEY_PASSWORD"
