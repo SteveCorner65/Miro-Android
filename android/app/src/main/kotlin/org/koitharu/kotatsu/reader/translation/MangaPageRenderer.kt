@@ -34,8 +34,8 @@ internal object MangaPageRenderer {
     ): RenderedPage {
         require(!source.isRecycled) { "The source page bitmap has been recycled." }
         require(blocks.size == translations.size) { "OCR and translation results are out of sync." }
-        require(source.width.toLong() * source.height.toLong() <= MAX_PIXELS) {
-            "This page is too large to translate safely on this device."
+        if (source.width.toLong() * source.height.toLong() > MAX_PIXELS) {
+            throw PageTooLargeException()
         }
 
         val output = source.copy(Bitmap.Config.ARGB_8888, true)
@@ -203,3 +203,5 @@ internal object MangaPageRenderer {
     private const val MAX_LINES = 5
     private const val LIGHT_BACKGROUND_THRESHOLD = 0.48f
 }
+
+class PageTooLargeException : Exception("This page is too large to translate safely on this device.")
