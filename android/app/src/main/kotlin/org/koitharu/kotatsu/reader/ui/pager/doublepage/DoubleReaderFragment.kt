@@ -134,6 +134,15 @@ open class DoubleReaderFragment : BaseReaderFragment<FragmentReaderDoubleBinding
 		return holder.getBitmapForTranslation()
 	}
 
+	override fun showTranslatedBitmap(bitmap: android.graphics.Bitmap): Boolean {
+		val recyclerView = viewBinding?.recyclerView ?: return false
+		val position = getCurrentItem()
+		if (position < 0) return false
+		val holder = recyclerView.findViewHolderForAdapterPosition(position) as? BasePageHolder<*> ?: return false
+		holder.showTranslatedBitmap(bitmap)
+		return true
+	}
+
 	override fun getCurrentState(): ReaderState? = viewBinding?.run {
 		val adapter = recyclerView.adapter as? BaseReaderAdapter<*>
 		val page = adapter?.getItemOrNull(getCurrentItem()) ?: return@run null
