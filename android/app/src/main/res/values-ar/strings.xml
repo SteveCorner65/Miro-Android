@@ -1173,4 +1173,9 @@
     <string name="settings_manga_translation_download_wifi">يتم تنزيل النموذج عبر Wi-Fi. بعد اكتمال التنزيل يمكنك استخدام الترجمة دون اتصال بالإنترنت.</string>
     <string name="settings_manga_translation_download_error">تعذّر تنزيل النموذج. تحقّق من اتصال Wi-Fi ثم حاول مجدداً.</string>
     <string name="settings_manga_translation_download_done">تم تنزيل نموذج الترجمة بنجاح.</string>
+    <string name="translate_page">ترجمة الصفحة</string>
+    <string name="translation_model_required">نزّل نموذج الترجمة العربية من إعدادات القارئ أولاً.</string>
+    <string name="translation_no_text">لم يتم العثور على نص قابل للقراءة في هذه الصفحة.</string>
+    <string name="translation_result_title">معاينة الترجمة</string>
+    <string name="translation_failed">تعذّرت ترجمة هذه الصفحة.</string>
 </resources>
