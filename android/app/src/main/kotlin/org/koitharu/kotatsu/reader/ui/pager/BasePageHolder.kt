@@ -15,6 +15,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
 import com.davemorrissey.labs.subscaleview.DefaultOnImageEventListener
+import com.davemorrissey.labs.subscaleview.ImageSource
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -65,6 +66,7 @@ abstract class BasePageHolder<B : ViewBinding>(
 		private set
 
 	private var isProgressPending = false
+	private var translatedBitmap: Bitmap? = null
 
 	init {
 		lifecycleScope.launch(Dispatchers.Main) {
@@ -100,10 +102,38 @@ abstract class BasePageHolder<B : ViewBinding>(
 	}
 
 	fun reloadImage() {
+		val translated = translatedBitmap
+		if (translated != null && !translated.isRecycled) {
+			settings.applyBitmapConfig(ssiv)
+			ssiv.orientation = pageOrientation()
+			ssiv.setImage(ImageSource.bitmap(translated))
+			return
+		}
 		val source = (viewModel.state.value as? PageState.Shown)?.source ?: return
 		settings.applyBitmapConfig(ssiv)
 		ssiv.orientation = pageOrientation()
 		ssiv.setImage(source)
+	}
+
+	/** Takes ownership of [bitmap] and displays the translated page in the normal zoomable reader. */
+	fun showTranslatedBitmap(bitmap: Bitmap) {
+		require(!bitmap.isRecycled) { "The translated page bitmap has been recycled." }
+		val previous = translatedBitmap
+		translatedBitmap = bitmap
+		settings.applyBitmapConfig(ssiv)
+		ssiv.orientation = pageOrientation()
+		ssiv.setImage(ImageSource.bitmap(bitmap))
+		if (previous !== bitmap && previous != null && !previous.isRecycled) {
+			previous.recycle()
+		}
+	}
+
+	private fun clearTranslatedBitmap() {
+		val previous = translatedBitmap
+		translatedBitmap = null
+		if (previous != null && !previous.isRecycled) {
+			previous.recycle()
+		}
 	}
 
 	/** Set before the image so the view lays it out rotated from the start. */
@@ -115,6 +145,10 @@ abstract class BasePageHolder<B : ViewBinding>(
 	fun bind(data: ReaderPage) {
 		if (boundData?.id != data.id) {
 			clearUpscale()
+			if (translatedBitmap != null) {
+				ssiv.recycle()
+				clearTranslatedBitmap()
+			}
 		}
 		boundData = data
 		viewModel.onBind(data.toMangaPage())
@@ -159,6 +193,7 @@ abstract class BasePageHolder<B : ViewBinding>(
 		clearUpscale()
 		viewModel.onRecycle()
 		ssiv.recycle()
+		clearTranslatedBitmap()
 	}
 
 	override fun onTrimMemory(level: Int) {
@@ -238,7 +273,12 @@ abstract class BasePageHolder<B : ViewBinding>(
 				bindingInfo.textViewStatus.isVisible = true
 				settings.applyBitmapConfig(ssiv)
 				ssiv.orientation = pageOrientation()
-				ssiv.setImage(state.source)
+				val translated = translatedBitmap
+				if (translated != null && !translated.isRecycled) {
+					ssiv.setImage(ImageSource.bitmap(translated))
+				} else {
+					ssiv.setImage(state.source)
+				}
 			}
 
 			is PageState.Loading -> {
