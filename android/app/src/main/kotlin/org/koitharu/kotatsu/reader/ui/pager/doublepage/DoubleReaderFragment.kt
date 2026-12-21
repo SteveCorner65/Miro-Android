@@ -19,6 +19,7 @@ import org.koitharu.kotatsu.core.util.ext.firstVisibleItemPosition
 import org.koitharu.kotatsu.databinding.FragmentReaderDoubleBinding
 import org.koitharu.kotatsu.reader.domain.PageLoader
 import org.koitharu.kotatsu.reader.ui.ReaderState
+import org.koitharu.kotatsu.reader.ui.pager.BasePageHolder
 import org.koitharu.kotatsu.reader.ui.pager.BaseReaderAdapter
 import org.koitharu.kotatsu.reader.ui.pager.BaseReaderFragment
 import org.koitharu.kotatsu.reader.ui.pager.ReaderPage
@@ -123,6 +124,14 @@ open class DoubleReaderFragment : BaseReaderFragment<FragmentReaderDoubleBinding
 		val lm = viewBinding?.recyclerView?.layoutManager as? LinearLayoutManager ?: return
 		val targetPosition = position.toPagePosition()
 		lm.scrollToPositionWithOffset(targetPosition, 0)
+	}
+
+	override suspend fun getCurrentPageBitmap(): android.graphics.Bitmap? {
+		val recyclerView = viewBinding?.recyclerView ?: return null
+		val position = getCurrentItem()
+		if (position < 0) return null
+		val holder = recyclerView.findViewHolderForAdapterPosition(position) as? BasePageHolder<*> ?: return null
+		return holder.getBitmapForTranslation()
 	}
 
 	override fun getCurrentState(): ReaderState? = viewBinding?.run {
