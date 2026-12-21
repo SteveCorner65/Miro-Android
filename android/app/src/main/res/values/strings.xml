@@ -2002,4 +2002,9 @@
     <string name="settings_manga_translation_download_wifi">The model downloads over Wi-Fi. You can use it offline after the download finishes.</string>
     <string name="settings_manga_translation_download_error">Could not download the model. Check your Wi-Fi connection and try again.</string>
     <string name="settings_manga_translation_download_done">Translation model downloaded successfully.</string>
+    <string name="translate_page">Translate page</string>
+    <string name="translation_model_required">Download the Arabic translation model in Reader settings first.</string>
+    <string name="translation_no_text">No readable text was detected on this page.</string>
+    <string name="translation_result_title">Translation preview</string>
+    <string name="translation_failed">Could not translate this page.</string>
 </resources>
