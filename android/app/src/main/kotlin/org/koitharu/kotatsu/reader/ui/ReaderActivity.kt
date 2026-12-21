@@ -1149,6 +1149,10 @@ class ReaderActivity :
 				progress.dismiss()
 				Snackbar.make(viewBinding.container, R.string.translation_no_safe_regions, Snackbar.LENGTH_LONG)
 					.setAnchorView(viewBinding.toolbarDocked).show()
+			} catch (_: org.koitharu.kotatsu.reader.translation.PageTooLargeException) {
+				progress.dismiss()
+				Snackbar.make(viewBinding.container, R.string.translation_page_too_large, Snackbar.LENGTH_LONG)
+					.setAnchorView(viewBinding.toolbarDocked).show()
 			} catch (_: Exception) {
 				progress.dismiss()
 				Snackbar.make(viewBinding.container, R.string.translation_failed, Snackbar.LENGTH_LONG)
