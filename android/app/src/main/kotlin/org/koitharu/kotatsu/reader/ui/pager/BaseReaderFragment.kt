@@ -73,6 +73,9 @@ abstract class BaseReaderFragment<B : ViewBinding> : BaseFragment<B>(), ZoomCont
 	/** Returns the currently visible manga page bitmap when this reader mode exposes one. */
 	open suspend fun getCurrentPageBitmap(): Bitmap? = null
 
+	/** Displays a translated bitmap in the currently visible page holder. */
+	open fun showTranslatedBitmap(bitmap: Bitmap): Boolean = false
+
 	abstract fun switchPageBy(delta: Int)
 
 	abstract fun switchPageTo(position: Int, smooth: Boolean)
