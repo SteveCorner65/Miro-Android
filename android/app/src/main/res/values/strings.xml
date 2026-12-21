@@ -1962,10 +1962,10 @@
     <string name="settings_novel_parallel_updates">Parallel novel updates</string>
     <string name="settings_novel_mass_import">Mass import</string>
     <string name="settings_novel_concurrent_mass_imports">Concurrent mass imports</string>
-    <string name="settings_novel_skip_source_errors">تجاوز المصدر عند تكرار الأخطاء</string>
+    <string name="settings_novel_skip_source_errors">Skip source on consecutive errors</string>
     <string name="settings_novel_extension_overrides">Per-extension overrides</string>
     <string name="settings_novel_manage_source_overrides">Manage source overrides</string>
-    <string name="settings_novel_override_count">%1$d إعداد مخصص. لهذه الإعدادات أولوية على مدة التأخير العامة.</string>
+    <string name="settings_novel_override_count">%1$d override(s) configured. Overrides take priority over the global delay.</string>
     <string name="settings_novel_translation">Translation</string>
     <string name="settings_novel_enable_translation">Enable translation</string>
     <string name="settings_novel_enable_translation_summary">Allow translating novel chapters</string>
