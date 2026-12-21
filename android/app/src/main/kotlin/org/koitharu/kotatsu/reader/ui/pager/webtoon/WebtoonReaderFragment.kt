@@ -27,6 +27,7 @@ import org.koitharu.kotatsu.core.util.ext.removeItemDecoration
 import org.koitharu.kotatsu.databinding.FragmentReaderWebtoonBinding
 import org.koitharu.kotatsu.reader.domain.PageLoader
 import org.koitharu.kotatsu.reader.ui.ReaderState
+import org.koitharu.kotatsu.reader.ui.pager.BasePageHolder
 import org.koitharu.kotatsu.reader.ui.pager.BaseReaderAdapter
 import org.koitharu.kotatsu.reader.ui.pager.BaseReaderFragment
 import org.koitharu.kotatsu.reader.ui.pager.ReaderPage
@@ -161,6 +162,14 @@ class WebtoonReaderFragment : BaseReaderFragment<FragmentReaderWebtoonBinding>()
 		} else {
 			setItems.join()
 		}
+	}
+
+	override suspend fun getCurrentPageBitmap(): android.graphics.Bitmap? {
+		val recyclerView = viewBinding?.recyclerView ?: return null
+		val position = recyclerView.findCurrentPagePosition()
+		if (position == RecyclerView.NO_POSITION) return null
+		val holder = recyclerView.findViewHolderForAdapterPosition(position) as? BasePageHolder<*> ?: return null
+		return holder.getBitmapForTranslation()
 	}
 
 	override fun getCurrentState(): ReaderState? = viewBinding?.run {
