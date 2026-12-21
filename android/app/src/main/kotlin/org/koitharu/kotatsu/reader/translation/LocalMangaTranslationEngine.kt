@@ -21,6 +21,9 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.Closeable
+import org.koitharu.kotatsu.reader.ui.epub.translate.GlossaryStore
+import org.koitharu.kotatsu.reader.ui.epub.translate.TextShield
+import org.koitharu.kotatsu.reader.ui.epub.translate.TranslationPrivacy
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -31,7 +34,9 @@ import kotlin.coroutines.resumeWithException
  * OCR is bundled with the app. The Arabic translation model is downloaded on demand.
  */
 @Singleton
-class LocalMangaTranslationEngine @Inject constructor() : Closeable {
+class LocalMangaTranslationEngine @Inject constructor(
+    private val glossaryStore: GlossaryStore,
+) : Closeable {
 
     data class RecognizedBlock(
         val text: String,
@@ -128,14 +133,22 @@ class LocalMangaTranslationEngine @Inject constructor() : Closeable {
      * Regions whose surrounding background is not sufficiently uniform are left unchanged
      * instead of risking damage to the artwork.
      */
-    suspend fun translatePage(bitmap: Bitmap): PageTranslationResult {
+    suspend fun translatePage(bitmap: Bitmap, seriesId: Long? = null): PageTranslationResult {
         val blocks = recognize(bitmap)
         if (blocks.isEmpty()) {
             throw NoMangaTextFoundException()
         }
-        val translated = translate(blocks.map { it.text })
+        val shield = TextShield.create(
+            glossary = seriesId?.let(glossaryStore::get),
+            privacy = TranslationPrivacy(),
+        )
+        val protectedBlocks = blocks.map { shield.protect(it.text) }
+        val translated = translate(protectedBlocks.map { it.text })
+        val restored = translated.mapIndexed { index, text ->
+            shield.restore(text, protectedBlocks[index])
+        }
         val rendered = withContext(Dispatchers.Default) {
-            MangaPageRenderer.render(bitmap, blocks, translated)
+            MangaPageRenderer.render(bitmap, blocks, restored)
         }
         if (rendered.translatedBlocks == 0) {
             rendered.bitmap.recycle()
