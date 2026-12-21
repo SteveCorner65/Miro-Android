@@ -184,7 +184,10 @@ fun DropSauceTheme(content: @Composable () -> Unit) {
 		Configuration.UI_MODE_NIGHT_YES
 	val scheme = remember(ctx, isDark, org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) { composeColorSchemeFromTheme(ctx, isDark) }
 	val packFont = org.koitharu.kotatsu.core.prefs.UiPackRuntime.font
-	val family = org.koitharu.kotatsu.core.prefs.Components.font?.let { androidx.compose.ui.text.font.FontFamily(it) } ?: if (packFont == null) GoogleSansRounded else remember(packFont) {
+	// Use Android's Arabic-capable sans-serif family for Arabic UI so glyphs, shaping and
+	// line metrics stay consistent instead of mixing rounded Latin fonts with fallback glyphs.
+	val isArabicUi = ctx.resources.configuration.locales[0]?.language == "ar"
+	val family = if (isArabicUi) FontFamily.SansSerif else org.koitharu.kotatsu.core.prefs.Components.font?.let { androidx.compose.ui.text.font.FontFamily(it) } ?: if (packFont == null) GoogleSansRounded else remember(packFont) {
 		FontFamily(
 			Font(packFont.fontRes("body"), FontWeight.Normal),
 			Font(packFont.fontRes("medium"), FontWeight.Medium),
