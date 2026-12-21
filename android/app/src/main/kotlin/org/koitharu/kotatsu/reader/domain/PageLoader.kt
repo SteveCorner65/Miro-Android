@@ -63,8 +63,10 @@ import org.koitharu.kotatsu.local.data.PageCache
 import org.koitharu.kotatsu.parsers.model.MangaPage
 import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
+import org.koitharu.kotatsu.reader.translation.MangaTranslationLimits
 import org.koitharu.kotatsu.reader.ui.pager.ReaderPage
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import java.util.LinkedList
 import java.util.concurrent.atomic.AtomicInteger
@@ -144,25 +146,40 @@ class PageLoader @Inject constructor(
 		return loadPageAsync(page, force).await()
 	}
 
-	/** Decodes the cached page image for on-device OCR without using the reader's sampled display tiles. */
+	/** Decodes a memory-bounded working copy for OCR without using the reader's sampled display tiles. */
 	suspend fun decodePageBitmap(uri: Uri) = runInterruptible(Dispatchers.IO) {
 		when {
 			uri.isZipUri() -> ZipFile(uri.schemeSpecificPart).use { zip ->
 				val entry = zip.getEntry(uri.fragment)
 					?: throw IOException("Page image was not found in the archive.")
-				context.ensureRamAtLeast(entry.size * 2)
+				context.ensureRamAtLeast(MangaTranslationLimits.MIN_FREE_RAM_BYTES + entry.size.coerceAtLeast(0L))
 				zip.getInputStream(entry).use {
-					BitmapDecoderCompat.decode(it, MimeTypes.getMimeTypeFromExtension(entry.name))
+					BitmapDecoderCompat.decodeScaled(
+						it,
+						MimeTypes.getMimeTypeFromExtension(entry.name),
+						MangaTranslationLimits.MAX_PAGE_PIXELS,
+					)
 				}
 			}
 			uri.isFileUri() -> {
 				val file = uri.toFile()
-				context.ensureRamAtLeast(file.length() * 2)
-				BitmapDecoderCompat.decode(file)
+				context.ensureRamAtLeast(MangaTranslationLimits.MIN_FREE_RAM_BYTES + file.length())
+				FileInputStream(file).use {
+					BitmapDecoderCompat.decodeScaled(
+						it,
+						MimeTypes.getMimeTypeFromExtension(file.name),
+						MangaTranslationLimits.MAX_PAGE_PIXELS,
+					)
+				}
 			}
 			else -> {
+				context.ensureRamAtLeast(MangaTranslationLimits.MIN_FREE_RAM_BYTES)
 				context.contentResolver.openInputStream(uri)?.use {
-					BitmapDecoderCompat.decode(it, MimeTypes.getMimeTypeFromExtension(uri.lastPathSegment.orEmpty()))
+					BitmapDecoderCompat.decodeScaled(
+						it,
+						MimeTypes.getMimeTypeFromExtension(uri.lastPathSegment.orEmpty()),
+						MangaTranslationLimits.MAX_PAGE_PIXELS,
+					)
 				} ?: throw IOException("Cannot open the cached page image.")
 			}
 		}
