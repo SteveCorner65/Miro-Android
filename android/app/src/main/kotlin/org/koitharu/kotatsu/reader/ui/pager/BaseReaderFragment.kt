@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.reader.ui.pager
 
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.view.View
 import androidx.core.view.WindowInsetsCompat
@@ -68,6 +69,9 @@ abstract class BaseReaderFragment<B : ViewBinding> : BaseFragment<B>(), ZoomCont
 	protected fun isAnimationEnabled(): Boolean {
 		return context?.isAnimationsEnabled == true && viewModel.pageAnimation.value != ReaderAnimation.NONE
 	}
+
+	/** Returns the currently visible manga page bitmap when this reader mode exposes one. */
+	open suspend fun getCurrentPageBitmap(): Bitmap? = null
 
 	abstract fun switchPageBy(delta: Int)
 
