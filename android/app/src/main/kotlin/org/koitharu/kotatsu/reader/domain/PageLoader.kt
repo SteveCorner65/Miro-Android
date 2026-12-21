@@ -152,6 +152,9 @@ class PageLoader @Inject constructor(
 			uri.isZipUri() -> ZipFile(uri.schemeSpecificPart).use { zip ->
 				val entry = zip.getEntry(uri.fragment)
 					?: throw IOException("Page image was not found in the archive.")
+				if (entry.size > MangaTranslationLimits.MAX_COMPRESSED_IMAGE_BYTES) {
+					throw org.koitharu.kotatsu.core.image.ImageTooLargeException()
+				}
 				context.ensureRamAtLeast(MangaTranslationLimits.MIN_FREE_RAM_BYTES + entry.size.coerceAtLeast(0L))
 				zip.getInputStream(entry).use {
 					BitmapDecoderCompat.decodeScaled(
@@ -163,6 +166,9 @@ class PageLoader @Inject constructor(
 			}
 			uri.isFileUri() -> {
 				val file = uri.toFile()
+				if (file.length() > MangaTranslationLimits.MAX_COMPRESSED_IMAGE_BYTES) {
+					throw org.koitharu.kotatsu.core.image.ImageTooLargeException()
+				}
 				context.ensureRamAtLeast(MangaTranslationLimits.MIN_FREE_RAM_BYTES + file.length())
 				FileInputStream(file).use {
 					BitmapDecoderCompat.decodeScaled(
@@ -173,7 +179,11 @@ class PageLoader @Inject constructor(
 				}
 			}
 			else -> {
-				context.ensureRamAtLeast(MangaTranslationLimits.MIN_FREE_RAM_BYTES)
+				val descriptorSize = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+				if (descriptorSize > MangaTranslationLimits.MAX_COMPRESSED_IMAGE_BYTES) {
+					throw org.koitharu.kotatsu.core.image.ImageTooLargeException()
+				}
+				context.ensureRamAtLeast(MangaTranslationLimits.MIN_FREE_RAM_BYTES + descriptorSize.coerceAtLeast(0L))
 				context.contentResolver.openInputStream(uri)?.use {
 					BitmapDecoderCompat.decodeScaled(
 						it,
