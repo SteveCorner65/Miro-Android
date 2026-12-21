@@ -102,6 +102,12 @@ abstract class BasePagerReaderFragment : BaseReaderFragment<FragmentReaderPagerB
 		return holder.getBitmapForTranslation()
 	}
 
+	override fun showTranslatedBitmap(bitmap: Bitmap): Boolean {
+		val holder = viewBinding?.pager?.findCurrentViewHolder() as? BasePageHolder<*> ?: return false
+		holder.showTranslatedBitmap(bitmap)
+		return true
+	}
+
 	override fun onZoomIn() {
 		(viewBinding?.pager?.findCurrentViewHolder() as? PageHolder)?.onZoomIn()
 	}
