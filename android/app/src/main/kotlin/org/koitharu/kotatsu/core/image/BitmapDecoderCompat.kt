@@ -83,9 +83,10 @@ object BitmapDecoderCompat {
 			return ImageDecoder.decodeBitmap(ImageDecoder.createSource(byteBuffer)) { decoder, info, _ ->
 				val pixels = info.size.width.toLong() * info.size.height.toLong()
 				if (pixels > maxPixels) {
-					val sample = kotlin.math.ceil(kotlin.math.sqrt(pixels.toDouble() / maxPixels))
-						.toInt().coerceAtLeast(2)
-					decoder.setTargetSampleSize(sample)
+					val scale = kotlin.math.sqrt(maxPixels.toDouble() / pixels)
+					val targetWidth = (info.size.width * scale).toInt().coerceAtLeast(1)
+					val targetHeight = (info.size.height * scale).toInt().coerceAtLeast(1)
+					decoder.setTargetSize(targetWidth, targetHeight)
 				}
 			}
 		}
