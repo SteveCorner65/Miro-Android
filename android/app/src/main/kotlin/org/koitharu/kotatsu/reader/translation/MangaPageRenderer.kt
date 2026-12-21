@@ -34,7 +34,7 @@ internal object MangaPageRenderer {
     ): RenderedPage {
         require(!source.isRecycled) { "The source page bitmap has been recycled." }
         require(blocks.size == translations.size) { "OCR and translation results are out of sync." }
-        if (source.width.toLong() * source.height.toLong() > MAX_PIXELS) {
+        if (source.width.toLong() * source.height.toLong() > MangaTranslationLimits.MAX_PAGE_PIXELS) {
             throw PageTooLargeException()
         }
 
@@ -186,7 +186,6 @@ internal object MangaPageRenderer {
         return null
     }
 
-    private const val MAX_PIXELS = 14_000_000L
     private const val MIN_PATCH_SIZE = 24
     private const val MIN_PADDING = 4
     private const val HORIZONTAL_PADDING = 0.10f
