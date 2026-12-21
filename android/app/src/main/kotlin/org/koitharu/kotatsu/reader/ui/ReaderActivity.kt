@@ -1076,6 +1076,7 @@ class ReaderActivity :
 		if (translationJob?.isActive == true) return
 		val reader = readerManager.currentReader ?: return
 		val requestedPage = reader.getCurrentState() ?: return
+		val seriesId = viewModel.getMangaOrNull()?.id
 
 		translationJob = lifecycleScope.launch {
 			val progress = Snackbar.make(
@@ -1103,7 +1104,7 @@ class ReaderActivity :
 					return@launch
 				}
 
-				val result = translationEngine.translatePage(sourceBitmap!!)
+				val result = translationEngine.translatePage(sourceBitmap!!, seriesId)
 				translatedBitmap = result.bitmap
 
 				val currentPage = reader.getCurrentState()
