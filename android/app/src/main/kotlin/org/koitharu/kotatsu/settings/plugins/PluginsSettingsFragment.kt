@@ -226,7 +226,7 @@ private fun PluginsScreen(settings: AppSettings, apply: () -> Unit) {
 					SettingsGroup(title = stringResource(R.string.ds_plugins_tab_system)) {
 						item { pos ->
 							SettingsItem(title = stringResource(R.string.ds_system_community),
-								subtitle = "Discover and install plugins", icon = R.drawable.ic_grid,
+								subtitle = stringResource(R.string.settings_plugins_discover), icon = R.drawable.ic_grid,
 								iconColors = CategoryPalette.forKey("appearance"), shape = pos.shape, onClick = { browse = true })
 						}
 					}
@@ -240,7 +240,7 @@ private fun PluginsScreen(settings: AppSettings, apply: () -> Unit) {
 					SettingsGroup(title = stringResource(R.string.ds_plugins_tab_system)) {
 						item { pos ->
 							SettingsItem(
-								title = "Restore defaults", subtitle = "Restore bundled interfaces and reset the font, icons and startup style", shape = pos.shape,
+								title = stringResource(R.string.settings_plugins_restore_defaults), subtitle = stringResource(R.string.settings_plugins_restore_defaults_summary), shape = pos.shape,
 								onClick = { settings.resetUiPacks(); pack = settings.uiPack; startupStyle = StartupStyle.DEFAULT; font = null; icons = null; apply() },
 							)
 						}
