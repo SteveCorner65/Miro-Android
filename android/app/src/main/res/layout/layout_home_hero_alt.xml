@@ -24,7 +24,9 @@
 		android:visibility="gone"
 		app:cardBackgroundColor="#FF000000"
 		app:cardCornerRadius="28dp"
-		app:cardElevation="0dp">
+		app:cardElevation="0dp"
+		app:strokeColor="#40FFFFFF"
+		app:strokeWidth="1dp">
 
 		<FrameLayout
 			android:layout_width="match_parent"
