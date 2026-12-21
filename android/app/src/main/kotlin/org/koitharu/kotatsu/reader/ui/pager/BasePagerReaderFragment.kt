@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.reader.ui.pager
 
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.view.InputDevice
@@ -94,6 +95,11 @@ abstract class BasePagerReaderFragment : BaseReaderFragment<FragmentReaderPagerB
 		pagerLifecycleDispatcher = null
 		requireViewBinding().pager.adapter = null
 		super.onDestroyView()
+	}
+
+	override suspend fun getCurrentPageBitmap(): Bitmap? {
+		val holder = viewBinding?.pager?.findCurrentViewHolder() as? BasePageHolder<*> ?: return null
+		return holder.getBitmapForTranslation()
 	}
 
 	override fun onZoomIn() {
