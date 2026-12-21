@@ -31,7 +31,7 @@
                 android:layout_gravity="center"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_yugen_logo_header"
-                app:tint="?attr/colorPrimary" />
+                />
         </FrameLayout>
 
         <com.google.android.material.button.MaterialButton
