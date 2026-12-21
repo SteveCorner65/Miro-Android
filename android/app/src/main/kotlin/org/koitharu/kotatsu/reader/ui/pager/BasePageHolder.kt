@@ -136,6 +136,17 @@ abstract class BasePageHolder<B : ViewBinding>(
 		}
 	}
 
+	fun isPageTranslated(): Boolean = translatedBitmap?.isRecycled == false
+
+	/** Restores the original cached page and releases the translated working bitmap. */
+	fun restoreOriginalPage(): Boolean {
+		if (!isPageTranslated()) return false
+		ssiv.recycle()
+		clearTranslatedBitmap()
+		reloadImage()
+		return true
+	}
+
 	/** Set before the image so the view lays it out rotated from the start. */
 	protected open fun pageOrientation(): Int = SubsamplingScaleImageView.ORIENTATION_0
 
