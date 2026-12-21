@@ -1990,4 +1990,16 @@
     <string name="settings_plugins_discover">Discover and install plugins</string>
     <string name="settings_plugins_restore_defaults">Restore defaults</string>
     <string name="settings_plugins_restore_defaults_summary">Restore bundled interfaces and reset the font, icons and startup style</string>
+
+    <!-- Local manga translation -->
+    <string name="settings_group_manga_translation">Manga translation</string>
+    <string name="settings_manga_translation_model">Translation model</string>
+    <string name="settings_manga_translation_model_missing">The English-to-Arabic model has not been downloaded yet.</string>
+    <string name="settings_manga_translation_model_ready">The English-to-Arabic model is ready for offline translation.</string>
+    <string name="settings_manga_translation_model_downloading">Downloading the translation model…</string>
+    <string name="settings_manga_translation_download">Download translation model</string>
+    <string name="settings_manga_translation_download_again">Download model again</string>
+    <string name="settings_manga_translation_download_wifi">The model downloads over Wi-Fi. You can use it offline after the download finishes.</string>
+    <string name="settings_manga_translation_download_error">Could not download the model. Check your Wi-Fi connection and try again.</string>
+    <string name="settings_manga_translation_download_done">Translation model downloaded successfully.</string>
 </resources>
