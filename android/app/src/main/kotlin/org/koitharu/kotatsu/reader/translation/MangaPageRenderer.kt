@@ -65,7 +65,7 @@ internal object MangaPageRenderer {
                     val content = RectF(patch).apply {
                         inset(patch.width() * CONTENT_INSET_X, patch.height() * CONTENT_INSET_Y)
                     }
-                    val layout = createFittingLayout(text, content) ?: return@forEach
+                    val layout = createFittingLayout(text, content, background) ?: return@forEach
 
                     backgroundPaint.color = background
                     val corner = minOf(patch.width(), patch.height()) * CORNER_RADIUS_FACTOR
@@ -136,9 +136,9 @@ internal object MangaPageRenderer {
         }
         if (samples.size < 8) return null
 
-        val meanRed = samples.map(Color::red).average()
-        val meanGreen = samples.map(Color::green).average()
-        val meanBlue = samples.map(Color::blue).average()
+        val meanRed = samples.map { Color.red(it) }.average()
+        val meanGreen = samples.map { Color.green(it) }.average()
+        val meanBlue = samples.map { Color.blue(it) }.average()
         val variance = samples.map { color ->
             val dr = Color.red(color) - meanRed
             val dg = Color.green(color) - meanGreen
@@ -154,7 +154,7 @@ internal object MangaPageRenderer {
         )
     }
 
-    private fun createFittingLayout(text: String, bounds: RectF): StaticLayout? {
+    private fun createFittingLayout(text: String, bounds: RectF, background: Int): StaticLayout? {
         val width = bounds.width().toInt().coerceAtLeast(1)
         val maxSize = minOf(bounds.height() * MAX_FONT_HEIGHT, bounds.width() * MAX_FONT_WIDTH)
         val minSize = max(MIN_FONT_SIZE, maxSize * MIN_FONT_SCALE)
@@ -164,7 +164,7 @@ internal object MangaPageRenderer {
             val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                 textSize = size
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-                color = if (Color.luminance(estimatedBackgroundForText) > LIGHT_BACKGROUND_THRESHOLD) {
+                color = if (Color.luminance(background) > LIGHT_BACKGROUND_THRESHOLD) {
                     Color.rgb(24, 24, 28)
                 } else {
                     Color.WHITE
@@ -185,9 +185,6 @@ internal object MangaPageRenderer {
         }
         return null
     }
-
-    // Set for each region immediately before layout creation; kept local to this renderer call.
-    private var estimatedBackgroundForText: Int = Color.WHITE
 
     private const val MAX_PIXELS = 14_000_000L
     private const val MIN_PATCH_SIZE = 24
