@@ -16,7 +16,9 @@
 		android:clickable="true"
 		android:focusable="true"
 		app:cardCornerRadius="28dp"
-		app:cardElevation="0dp">
+		app:cardElevation="0dp"
+		app:strokeColor="#40FFFFFF"
+		app:strokeWidth="1dp">
 
 		<org.koitharu.kotatsu.image.ui.CoverImageView
 			android:id="@+id/image_cover"
