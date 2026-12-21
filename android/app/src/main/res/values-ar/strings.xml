@@ -699,4 +699,5 @@
     <string name="ds_open_not_found">لم نعثر على العنوان بأي من أسمائه. سيتم البحث عنه بدلًا من ذلك.</string>
     <string name="ds_prefs_layout_summary">%1$s · %2$d قسمًا مفعّلًا</string>
 
+    <string name="home_brand_preferences">إعدادات Miro</string>
 </resources>
