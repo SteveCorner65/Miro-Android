@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,7 +30,9 @@ import org.koitharu.kotatsu.core.prefs.ReaderAnimation
 import org.koitharu.kotatsu.core.prefs.ReaderBackground
 import org.koitharu.kotatsu.core.prefs.ReaderMode
 import org.koitharu.kotatsu.core.ui.util.ActivityRecreationHandle
+import org.koitharu.kotatsu.reader.translation.LocalMangaTranslationEngine
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.parsers.util.names
 import org.koitharu.kotatsu.settings.reader.ReaderBarSettingsFragment
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
@@ -54,6 +59,9 @@ class ReaderSettingsFragment : BaseComposeSettingsFragment(R.string.reader_setti
 	@Inject
 	lateinit var activityRecreationHandle: ActivityRecreationHandle
 
+	@Inject
+	lateinit var translationEngine: LocalMangaTranslationEngine
+
 	override fun onCreateView(
 		inflater: LayoutInflater,
 		container: ViewGroup?,
@@ -63,6 +71,7 @@ class ReaderSettingsFragment : BaseComposeSettingsFragment(R.string.reader_setti
 		setContent {
 			DropSauceTheme {
 				ReaderScreen(
+					translationEngine = translationEngine,
 					onTapActions = router::openReaderTapGridSettings,
 					onReaderBar = {
 						(activity as? SettingsActivity)?.openFragment(
@@ -84,11 +93,19 @@ class ReaderSettingsFragment : BaseComposeSettingsFragment(R.string.reader_setti
 
 @Composable
 private fun ReaderScreen(
+	translationEngine: LocalMangaTranslationEngine,
 	onTapActions: () -> Unit,
 	onReaderBar: () -> Unit,
 ) {
 	val ctx = LocalContext.current
 	val colors = CategoryPalette.forKey("reader")
+	val translationScope = rememberCoroutineScope()
+	var translationModelReady by remember { mutableStateOf(false) }
+	var translationModelBusy by remember { mutableStateOf(false) }
+	var translationModelError by remember { mutableStateOf(false) }
+	LaunchedEffect(translationEngine) {
+		translationModelReady = runCatching { translationEngine.isTranslationModelDownloaded() }.getOrDefault(false)
+	}
 
 	// Enum-backed entry/value arrays
 	val readerModeEntries = remember { ctx.resources.getStringArray(R.array.reader_modes).toList() }
@@ -515,6 +532,47 @@ private fun ReaderScreen(
 						onCheckedChange = { chapterJumpDialog = it },
 						icon = R.drawable.ic_eye,
 
+						shape = pos.shape,
+					)
+				}
+			}
+		}
+
+		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
+		item {
+			SettingsGroup(title = stringResource(R.string.settings_group_manga_translation)) {
+				item { pos ->
+					ActionSettingsItem(
+						title = stringResource(
+							if (translationModelReady) R.string.settings_manga_translation_model
+							else if (translationModelBusy) R.string.settings_manga_translation_model_downloading
+							else R.string.settings_manga_translation_download,
+						),
+						subtitle = stringResource(
+							when {
+								translationModelError -> R.string.settings_manga_translation_download_error
+								translationModelReady -> R.string.settings_manga_translation_model_ready
+								translationModelBusy -> R.string.settings_manga_translation_model_downloading
+								else -> R.string.settings_manga_translation_download_wifi
+							},
+						),
+						onClick = {
+							if (!translationModelReady && !translationModelBusy) {
+								translationScope.launch {
+									translationModelBusy = true
+									translationModelError = false
+									try {
+										translationEngine.downloadTranslationModel()
+										translationModelReady = true
+									} catch (_: Exception) {
+										translationModelError = true
+									} finally {
+										translationModelBusy = false
+									}
+								}
+							}
+						},
+						enabled = !translationModelReady && !translationModelBusy,
 						shape = pos.shape,
 					)
 				}
