@@ -143,6 +143,30 @@ class PageLoader @Inject constructor(
 		return loadPageAsync(page, force).await()
 	}
 
+	/** Decodes the cached page image for on-device OCR without using the reader's sampled display tiles. */
+	suspend fun decodePageBitmap(uri: Uri) = runInterruptible(Dispatchers.IO) {
+		when {
+			uri.isZipUri() -> ZipFile(uri.schemeSpecificPart).use { zip ->
+				val entry = zip.getEntry(uri.fragment)
+					?: throw IOException("Page image was not found in the archive.")
+				context.ensureRamAtLeast(entry.size * 2)
+				zip.getInputStream(entry).use {
+					BitmapDecoderCompat.decode(it, MimeTypes.getMimeTypeFromExtension(entry.name))
+				}
+			}
+			uri.isFileUri() -> {
+				val file = uri.toFile()
+				context.ensureRamAtLeast(file.length() * 2)
+				BitmapDecoderCompat.decode(file)
+			}
+			else -> {
+				context.contentResolver.openInputStream(uri)?.use {
+					BitmapDecoderCompat.decode(it, uri.toMimeType())
+				} ?: throw IOException("Cannot open the cached page image.")
+			}
+		}
+	}
+
 	@CheckResult
 	suspend fun convertBimap(uri: Uri): Uri = convertLock.withLock {
 		if (uri.isZipUri()) {
