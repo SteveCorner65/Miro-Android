@@ -187,7 +187,7 @@ private fun StorageNetworkScreen(
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
-			SettingsGroup(title = "Network") {
+			SettingsGroup(title = stringResource(R.string.settings_group_network)) {
 				item { pos ->
 					ListSettingsItem(
 						title = stringResource(R.string.prefetch_content),
