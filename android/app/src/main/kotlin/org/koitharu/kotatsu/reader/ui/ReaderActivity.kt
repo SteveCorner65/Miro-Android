@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.reader.ui
 
+import android.app.AlertDialog
 import android.app.assist.AssistContent
 import android.content.Intent
 import android.content.res.Configuration
@@ -104,6 +105,7 @@ import org.koitharu.kotatsu.reader.ui.epub.NovelReaderChrome
 import org.koitharu.kotatsu.reader.ui.tts.ReaderTts
 import org.koitharu.kotatsu.reader.ui.tts.ReaderTtsService
 import org.koitharu.kotatsu.reader.ui.pager.ReaderPage
+import org.koitharu.kotatsu.reader.translation.LocalMangaTranslationEngine
 import org.koitharu.kotatsu.reader.ui.pager.ReaderUiState
 import org.koitharu.kotatsu.reader.ui.tapgrid.TapGridDispatcher
 import java.util.concurrent.TimeUnit
@@ -1061,6 +1063,44 @@ class ReaderActivity :
             reader.startTts()
         }
     }
+
+	private fun translateCurrentPage() {
+		lifecycleScope.launch {
+			if (!translationEngine.isTranslationModelDownloaded()) {
+				Snackbar.make(viewBinding.container, R.string.translation_model_required, Snackbar.LENGTH_LONG)
+					.setAnchorView(viewBinding.toolbarDocked).show()
+				return@launch
+			}
+			val bitmap = readerManager.currentReader?.getCurrentPageBitmap()
+			if (bitmap == null) {
+				Snackbar.make(viewBinding.container, R.string.translation_failed, Snackbar.LENGTH_SHORT)
+					.setAnchorView(viewBinding.toolbarDocked).show()
+				return@launch
+			}
+			try {
+				val recognized = translationEngine.recognize(bitmap)
+				if (recognized.isEmpty()) {
+					Snackbar.make(viewBinding.container, R.string.translation_no_text, Snackbar.LENGTH_SHORT)
+						.setAnchorView(viewBinding.toolbarDocked).show()
+					return@launch
+				}
+				val translated = translationEngine.translate(recognized.map { it.text })
+				val preview = recognized.zip(translated).joinToString("\\n\\n") { (source, target) ->
+					"${source.text}\\n$target"
+				}
+				AlertDialog.Builder(this@ReaderActivity)
+					.setTitle(R.string.translation_result_title)
+					.setMessage(preview)
+					.setPositiveButton(android.R.string.ok, null)
+					.show()
+			} catch (e: Exception) {
+				Snackbar.make(viewBinding.container, R.string.translation_failed, Snackbar.LENGTH_LONG)
+					.setAnchorView(viewBinding.toolbarDocked).show()
+			} finally {
+				if (!bitmap.isRecycled) bitmap.recycle()
+			}
+		}
+	}
 
 	private fun openEpubSearch() {
 		(readerManager.currentReader as? EpubReaderFragment)?.showBookSearch()
