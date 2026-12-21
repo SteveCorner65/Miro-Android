@@ -152,7 +152,7 @@ private fun ReaderScreen(
 
 	SettingsScaffold {
 		item {
-			SettingsGroup(title = "Mode") {
+			SettingsGroup(title = stringResource(R.string.settings_group_reader_mode)) {
 				item { pos ->
 					PreviewChoiceSettingsItem(
 						title = stringResource(R.string.default_mode),
@@ -212,11 +212,11 @@ private fun ReaderScreen(
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
-			SettingsGroup(title = "Chapter navigation") {
+			SettingsGroup(title = stringResource(R.string.settings_group_chapter_navigation)) {
 				item { pos ->
 					SwitchSettingsItem(
-						title = "Skip duplicate chapters",
-						subtitle = "Next and Previous go 1, 2, 3: one copy of each chapter, and 1.1, 1.2 are skipped when chapter 1 exists. A 2.1 with no chapter 2 is kept",
+						title = stringResource(R.string.settings_skip_duplicate_chapters),
+						subtitle = stringResource(R.string.settings_skip_duplicate_chapters_summary),
 						checked = skipDuplicateChapters,
 						onCheckedChange = { skipDuplicateChapters = it },
 						icon = R.drawable.ic_duplicate,
@@ -227,7 +227,7 @@ private fun ReaderScreen(
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
-			SettingsGroup(title = "Zoom") {
+			SettingsGroup(title = stringResource(R.string.settings_group_zoom)) {
 				item { pos ->
 					ListSettingsItem(
 						title = stringResource(R.string.scale_mode),
@@ -292,7 +292,7 @@ private fun ReaderScreen(
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
-			SettingsGroup(title = "Controls") {
+			SettingsGroup(title = stringResource(R.string.settings_group_controls)) {
 				item { pos ->
 					NavigationSettingsItem(
 						title = stringResource(R.string.reader_controls_in_bottom_bar),
@@ -372,7 +372,7 @@ private fun ReaderScreen(
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
-			SettingsGroup(title = "Image") {
+			SettingsGroup(title = stringResource(R.string.settings_group_image)) {
 				item { pos ->
 					SwitchSettingsItem(
 						title = stringResource(R.string.enhanced_colors),
@@ -445,7 +445,7 @@ private fun ReaderScreen(
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
-			SettingsGroup(title = "Display") {
+			SettingsGroup(title = stringResource(R.string.settings_group_display)) {
 				item { pos ->
 					SwitchSettingsItem(
 						title = stringResource(R.string.fullscreen_mode),
@@ -495,7 +495,7 @@ private fun ReaderScreen(
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
-			SettingsGroup(title = "Reading info") {
+			SettingsGroup(title = stringResource(R.string.settings_group_reading_info)) {
 				item { pos ->
 					SwitchSettingsItem(
 						title = stringResource(R.string.reader_info_bar),
@@ -522,7 +522,7 @@ private fun ReaderScreen(
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
-			SettingsGroup(title = "Background") {
+			SettingsGroup(title = stringResource(R.string.settings_group_background)) {
 				item { pos ->
 					ListSettingsItem(
 						title = stringResource(R.string.background),
