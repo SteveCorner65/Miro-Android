@@ -1178,6 +1178,8 @@
     <string name="translation_no_text">لم يتم العثور على نص قابل للقراءة في هذه الصفحة.</string>
     <string name="translation_result_title">معاينة الترجمة</string>
     <string name="translation_failed">تعذّرت ترجمة هذه الصفحة.</string>
+    <string name="translation_show_original">إظهار الصفحة الأصلية</string>
+    <string name="translation_original_restored">تمت استعادة الصفحة الأصلية.</string>
     <string name="translation_in_progress">جارٍ ترجمة الصفحة…</string>
     <string name="translation_completed">تمت ترجمة %1$d من أصل %2$d منطقة نصية.</string>
     <string name="translation_partial">تمت ترجمة %1$d من أصل %2$d منطقة نصية. تُركت %3$d مناطق دون تعديل لتجنّب تشويه الرسم.</string>
