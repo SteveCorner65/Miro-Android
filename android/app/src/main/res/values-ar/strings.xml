@@ -914,10 +914,10 @@
     <string name="settings_novel_parallel_updates">تحديث الروايات بالتوازي</string>
     <string name="settings_novel_mass_import">الاستيراد الجماعي</string>
     <string name="settings_novel_concurrent_mass_imports">عمليات الاستيراد الجماعي المتزامنة</string>
-    <string name="settings_novel_skip_source_errors">Skip source on consecutive errors</string>
+    <string name="settings_novel_skip_source_errors">تجاوز المصدر عند تكرار الأخطاء</string>
     <string name="settings_novel_extension_overrides">إعدادات مخصصة لكل إضافة</string>
     <string name="settings_novel_manage_source_overrides">إدارة إعدادات المصادر المخصصة</string>
-    <string name="settings_novel_override_count">%1$d override(s) configured. Overrides take priority over the global delay.</string>
+    <string name="settings_novel_override_count">تم ضبط %1$d إعداداً مخصصاً، وتكون لها أولوية على مدة التأخير العامة.</string>
     <string name="settings_novel_translation">الترجمة</string>
     <string name="settings_novel_enable_translation">تفعيل الترجمة</string>
     <string name="settings_novel_enable_translation_summary">السماح بترجمة فصول الروايات.</string>
