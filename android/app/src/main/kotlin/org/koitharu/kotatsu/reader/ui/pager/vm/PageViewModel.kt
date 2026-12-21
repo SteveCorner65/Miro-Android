@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.reader.ui.pager.vm
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Rect
 import android.net.Uri
 import androidx.annotation.WorkerThread
@@ -50,6 +51,14 @@ class PageViewModel(
 	val state = MutableStateFlow<PageState>(PageState.Empty)
 
 	fun isLoading() = job?.isActive == true
+
+	/** Returns the full cached page bitmap for OCR; null until the image has finished loading. */
+	suspend fun getBitmapForTranslation(): Bitmap? {
+		val shown = state.value as? PageState.Shown ?: return null
+		val uri = (shown.source as? ImageSource.Uri)?.uri ?: return null
+		return loader.decodePageBitmap(uri)
+	}
+
 
 	fun onBind(page: MangaPage) {
 		val prevJob = job
