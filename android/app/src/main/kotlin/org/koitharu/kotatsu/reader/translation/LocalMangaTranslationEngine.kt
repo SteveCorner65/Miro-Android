@@ -17,6 +17,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.Closeable
@@ -58,37 +59,51 @@ class LocalMangaTranslationEngine @Inject constructor() : Closeable {
     }
     private val translator: Translator get() = translatorDelegate.value
 
-    suspend fun isTranslationModelDownloaded(): Boolean = withTimeout(MODEL_STATUS_TIMEOUT_MS) {
-        modelManager.isModelDownloaded(arabicModel).awaitResult()
+    suspend fun isTranslationModelDownloaded(): Boolean = try {
+        withTimeout(MODEL_STATUS_TIMEOUT_MS) {
+            modelManager.isModelDownloaded(arabicModel).awaitResult()
+        }
+    } catch (_: TimeoutCancellationException) {
+        throw TranslationOperationTimeoutException("Checking the translation model timed out.")
     }
 
     /**
      * The user explicitly starts this download, so Wi-Fi is recommended but not mandatory.
      * A timeout prevents the settings UI from remaining in a permanent busy state.
      */
-    suspend fun downloadTranslationModel() = withTimeout(MODEL_DOWNLOAD_TIMEOUT_MS) {
-        translatorMutex.withLock {
-            val conditions = DownloadConditions.Builder().build()
-            translator.downloadModelIfNeeded(conditions).awaitResult()
-            check(isTranslationModelDownloaded()) {
-                "The Arabic translation model was not found after download completed."
+    suspend fun downloadTranslationModel() {
+        try {
+            withTimeout(MODEL_DOWNLOAD_TIMEOUT_MS) {
+                translatorMutex.withLock {
+                    val conditions = DownloadConditions.Builder().build()
+                    translator.downloadModelIfNeeded(conditions).awaitResult()
+                    check(isTranslationModelDownloaded()) {
+                        "The Arabic translation model was not found after download completed."
+                    }
+                }
             }
+        } catch (_: TimeoutCancellationException) {
+            throw TranslationDownloadTimeoutException()
         }
     }
 
     /** Recognizes whole text blocks so translation retains more sentence context than line-by-line OCR. */
-    suspend fun recognize(bitmap: Bitmap): List<RecognizedBlock> = withTimeout(OCR_TIMEOUT_MS) {
-        require(!bitmap.isRecycled) { "The page bitmap has already been recycled." }
-        val result = recognizer.process(InputImage.fromBitmap(bitmap, 0)).awaitResult()
-        result.textBlocks.mapNotNull { block ->
-            val bounds = block.boundingBox ?: return@mapNotNull null
-            val value = block.text.trim()
-            if (value.isEmpty() || value.none(Char::isLetter)) {
-                null
-            } else {
-                RecognizedBlock(value, Rect(bounds))
+    suspend fun recognize(bitmap: Bitmap): List<RecognizedBlock> = try {
+        withTimeout(OCR_TIMEOUT_MS) {
+            require(!bitmap.isRecycled) { "The page bitmap has already been recycled." }
+            val result = recognizer.process(InputImage.fromBitmap(bitmap, 0)).awaitResult()
+            result.textBlocks.mapNotNull { block ->
+                val bounds = block.boundingBox ?: return@mapNotNull null
+                val value = block.text.trim()
+                if (value.isEmpty() || value.none(Char::isLetter)) {
+                    null
+                } else {
+                    RecognizedBlock(value, Rect(bounds))
+                }
             }
         }
+    } catch (_: TimeoutCancellationException) {
+        throw TranslationOperationTimeoutException("Text recognition timed out.")
     }
 
     /** Translates one OCR block at a time, preserving the matching visual region. */
@@ -97,8 +112,12 @@ class LocalMangaTranslationEngine @Inject constructor() : Closeable {
             if (block.isBlank()) {
                 ""
             } else {
-                withTimeout(TRANSLATION_TIMEOUT_MS) {
-                    translator.translate(block.trim()).awaitResult()
+                try {
+                    withTimeout(TRANSLATION_TIMEOUT_MS) {
+                        translator.translate(block.trim()).awaitResult()
+                    }
+                } catch (_: TimeoutCancellationException) {
+                    throw TranslationOperationTimeoutException("Text translation timed out.")
                 }
             }
         }
@@ -159,3 +178,6 @@ class LocalMangaTranslationEngine @Inject constructor() : Closeable {
 
 class NoMangaTextFoundException : Exception("No readable text was detected on this page.")
 class NoSafeTextRegionsException : Exception("Text was detected, but no region could be lettered without risking artwork damage.")
+
+class TranslationDownloadTimeoutException : Exception("The translation model download timed out. Check the connection and retry.")
+class TranslationOperationTimeoutException(message: String) : Exception(message)
