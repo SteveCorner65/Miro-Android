@@ -32,6 +32,7 @@ import org.koitharu.kotatsu.core.prefs.ReaderMode
 import org.koitharu.kotatsu.core.ui.util.ActivityRecreationHandle
 import org.koitharu.kotatsu.reader.translation.LocalMangaTranslationEngine
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.parsers.util.names
 import org.koitharu.kotatsu.settings.reader.ReaderBarSettingsFragment
@@ -104,7 +105,15 @@ private fun ReaderScreen(
 	var translationModelBusy by remember { mutableStateOf(false) }
 	var translationModelError by remember { mutableStateOf(false) }
 	LaunchedEffect(translationEngine) {
-		translationModelReady = runCatching { translationEngine.isTranslationModelDownloaded() }.getOrDefault(false)
+		try {
+			translationModelReady = translationEngine.isTranslationModelDownloaded()
+			translationModelError = false
+		} catch (_: CancellationException) {
+			throw
+		} catch (_: Exception) {
+			translationModelReady = false
+			translationModelError = true
+		}
 	}
 
 	// Enum-backed entry/value arrays
@@ -563,7 +572,10 @@ private fun ReaderScreen(
 									translationModelError = false
 									try {
 										translationEngine.downloadTranslationModel()
-										translationModelReady = true
+										translationModelReady = translationEngine.isTranslationModelDownloaded()
+										translationModelError = !translationModelReady
+									} catch (cancelled: CancellationException) {
+										throw cancelled
 									} catch (_: Exception) {
 										translationModelError = true
 									} finally {
