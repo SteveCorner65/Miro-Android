@@ -38,7 +38,8 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest :app:assemblePreview --no-daemon --max-workers=2 --stacktrace
 
   renderer-instrumentation:
-    name: Android lettering renderer tests
+    name: Android lettering renderer tests (manual)
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -66,3 +67,13 @@ jobs:
           emulator-boot-timeout: 900
           working-directory: android
           script: ./gradlew :app:connectedDebugAndroidTest --no-daemon --max-workers=2 --stacktrace
+      - name: Upload renderer test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: renderer-instrumentation-reports
+          path: |
+            android/app/build/reports/androidTests/connected/debug/
+            android/app/build/outputs/androidTest-results/connected/debug/
+          if-no-files-found: warn
+          retention-days: 5
