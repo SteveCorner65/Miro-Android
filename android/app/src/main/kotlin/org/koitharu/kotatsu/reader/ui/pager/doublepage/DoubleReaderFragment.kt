@@ -143,6 +143,20 @@ open class DoubleReaderFragment : BaseReaderFragment<FragmentReaderDoubleBinding
 		return true
 	}
 
+	override fun isCurrentPageTranslated(): Boolean {
+		val recyclerView = viewBinding?.recyclerView ?: return false
+		val position = getCurrentItem()
+		val holder = recyclerView.findViewHolderForAdapterPosition(position) as? BasePageHolder<*> ?: return false
+		return holder.isPageTranslated()
+	}
+
+	override fun restoreOriginalPage(): Boolean {
+		val recyclerView = viewBinding?.recyclerView ?: return false
+		val position = getCurrentItem()
+		val holder = recyclerView.findViewHolderForAdapterPosition(position) as? BasePageHolder<*> ?: return false
+		return holder.restoreOriginalPage()
+	}
+
 	override fun getCurrentState(): ReaderState? = viewBinding?.run {
 		val adapter = recyclerView.adapter as? BaseReaderAdapter<*>
 		val page = adapter?.getItemOrNull(getCurrentItem()) ?: return@run null
