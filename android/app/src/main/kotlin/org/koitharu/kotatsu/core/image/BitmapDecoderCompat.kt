@@ -67,7 +67,8 @@ object BitmapDecoderCompat {
 		require(maxPixels > 0L) { "maxPixels must be positive." }
 		val bytes = stream.toByteBuffer()
 		val byteBuffer = bytes.duplicate()
-		if (type?.subtype == FORMAT_AVIF || AvifDecoder.isAvifImage(byteBuffer.duplicate())) {
+		val isAvif = type?.subtype == FORMAT_AVIF || AvifDecoder.isAvifImage(byteBuffer.duplicate())
+		if (isAvif && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
 			val info = Info()
 			if (!AvifDecoder.getInfo(byteBuffer, byteBuffer.remaining(), info)) {
 				throw ImageDecodeException(null, FORMAT_AVIF)
