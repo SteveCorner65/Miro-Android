@@ -30,8 +30,7 @@
                 android:layout_height="22dp"
                 android:layout_gravity="center"
                 android:importantForAccessibility="no"
-                android:src="@drawable/ic_yugen_logo_header"
-                />
+                android:src="@drawable/ic_yugen_logo_header" />
         </FrameLayout>
 
         <com.google.android.material.button.MaterialButton
