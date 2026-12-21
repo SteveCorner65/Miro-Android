@@ -1119,4 +1119,46 @@
     <string name="settings_plugins_discover">استكشاف الإضافات وتثبيتها</string>
     <string name="settings_plugins_restore_defaults">استعادة الإعدادات الافتراضية</string>
     <string name="settings_plugins_restore_defaults_summary">استعادة الواجهات المضمّنة وإعادة ضبط الخط والأيقونات ونمط بدء التشغيل.</string>
+
+    <!-- Extension store and source settings -->
+    <string name="action_open">فتح</string>
+    <string name="add_repo_hint">أدخل رابط فهرس المتجر (index.min.json أو index.pb).</string>
+    <string name="add_store">إضافة متجر</string>
+    <string name="anime_extension_load_failed">تم التثبيت، لكن تعذّر تحميل الإضافة: %1$s</string>
+    <string name="change_cover">تغيير الغلاف</string>
+    <string name="change_info">تغيير المعلومات</string>
+    <string name="changelog">سجل التغييرات</string>
+    <string name="cover">الغلاف</string>
+    <string name="cover_source_file">ملف صورة</string>
+    <string name="cover_source_gallery">من المعرض</string>
+    <string name="cover_source_page">صفحة المانغا</string>
+    <string name="cover_source_url">إدخال رابط</string>
+    <string name="edit_store">تعديل المتجر</string>
+    <string name="extension_download_failed">تعذّر تنزيل الإضافة. تحقّق من اتصالك وحاول مجدداً.</string>
+    <string name="extension_install_permission_required_message">فعّل خيار «تثبيت تطبيقات غير معروفة» لهذا التطبيق حتى تتمكن من تثبيت الإضافات أو تحديثها.</string>
+    <string name="extension_install_permission_required_title">السماح بتثبيت التطبيقات</string>
+    <string name="extension_installed">تم تثبيت الإضافة</string>
+    <string name="extension_kind_manga">مانغا</string>
+    <string name="extension_kind_novel">روايات</string>
+    <string name="extensions_repo_load_error">تعذّر تحميل فهرس المتجر. تحقّق من الرابط وحاول مجدداً.</string>
+    <string name="import_from_tracker">الاستيراد من خدمة التتبّع</string>
+    <string name="import_from_tracker_hint">ستُملأ القيم في محرر البيانات لتتمكن من مراجعتها قبل الحفظ.</string>
+    <string name="installed">مثبّت</string>
+    <string name="invalid_url">يُسمح بروابط HTTPS فقط.</string>
+    <string name="keep_current_store">الإبقاء على الحالي</string>
+    <string name="original_cover">الغلاف الأصلي</string>
+    <string name="private_extension_install_failed">تعذّر تثبيت الإضافة المعزولة: %1$s</string>
+    <string name="private_extensions_migration_message">سيتم تنزيل وتثبيت %1$d إضافة كإضافات معزولة. يلزم إعداد مستودع إضافات أولاً.</string>
+    <string name="private_extensions_migration_title">التبديل إلى الوضع المعزول؟</string>
+    <string name="private_extensions_no_repo">اضبط مستودعاً للإضافات حتى تتمكن من تثبيت الإضافات المعزولة.</string>
+    <string name="remove_store">إزالة المتجر</string>
+    <string name="remove_store_warning">ستبقى الإضافات المثبّتة من هذا المتجر مثبتة، لكنها لن تتلقى تحديثات حتى تعيد إضافة المتجر أو تستبدل مصدرها.</string>
+    <string name="replace_extension_store_message">الإضافة %1$s مثبّتة حالياً من %2$s. هل تريد استبدالها بالنسخة من %3$s؟</string>
+    <string name="replace_extension_store_title">استبدال متجر الإضافات؟</string>
+    <string name="replace_store">استبدال</string>
+    <string name="shizuku_install_failed">فشل التثبيت الصامت. %1$s</string>
+    <string name="shizuku_invalid_package">ملف APK للإضافة التي تم تنزيلها غير صالح أو يحمل اسم حزمة غير متوقع.</string>
+    <string name="store_already_added">هذا المتجر مضاف بالفعل</string>
+    <string name="store_index_url">رابط فهرس المتجر</string>
+    <string name="use_default_cover">استخدام الغلاف الافتراضي</string>
 </resources>
