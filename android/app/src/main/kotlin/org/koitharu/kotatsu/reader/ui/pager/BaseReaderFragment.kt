@@ -76,6 +76,10 @@ abstract class BaseReaderFragment<B : ViewBinding> : BaseFragment<B>(), ZoomCont
 	/** Displays a translated bitmap in the currently visible page holder. */
 	open fun showTranslatedBitmap(bitmap: Bitmap): Boolean = false
 
+	open fun isCurrentPageTranslated(): Boolean = false
+
+	open fun restoreOriginalPage(): Boolean = false
+
 	abstract fun switchPageBy(delta: Int)
 
 	abstract fun switchPageTo(position: Int, smooth: Boolean)
