@@ -4,6 +4,7 @@ import android.content.ComponentCallbacks2
 import android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.PowerManager
 import android.view.View
@@ -107,6 +108,9 @@ abstract class BasePageHolder<B : ViewBinding>(
 
 	/** Set before the image so the view lays it out rotated from the start. */
 	protected open fun pageOrientation(): Int = SubsamplingScaleImageView.ORIENTATION_0
+
+	/** Full-resolution source bitmap for the currently bound page, intended for background OCR. */
+	suspend fun getBitmapForTranslation(): Bitmap? = viewModel.getBitmapForTranslation()
 
 	fun bind(data: ReaderPage) {
 		if (boundData?.id != data.id) {
