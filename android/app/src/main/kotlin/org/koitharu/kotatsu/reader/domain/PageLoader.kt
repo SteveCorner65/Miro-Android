@@ -53,7 +53,6 @@ import org.koitharu.kotatsu.core.util.ext.isZipUri
 import org.koitharu.kotatsu.core.util.ext.lifecycleScope
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.core.util.ext.ramAvailable
-import org.koitharu.kotatsu.core.util.ext.toMimeType
 import org.koitharu.kotatsu.core.util.ext.use
 import org.koitharu.kotatsu.core.util.ext.withProgress
 import org.koitharu.kotatsu.core.util.progress.ProgressDeferred
@@ -162,7 +161,7 @@ class PageLoader @Inject constructor(
 			}
 			else -> {
 				context.contentResolver.openInputStream(uri)?.use {
-					BitmapDecoderCompat.decode(it, uri.toMimeType())
+					BitmapDecoderCompat.decode(it, MimeTypes.getMimeTypeFromExtension(uri.lastPathSegment.orEmpty()))
 				} ?: throw IOException("Cannot open the cached page image.")
 			}
 		}
