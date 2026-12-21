@@ -1161,4 +1161,16 @@
     <string name="store_already_added">هذا المتجر مضاف بالفعل</string>
     <string name="store_index_url">رابط فهرس المتجر</string>
     <string name="use_default_cover">استخدام الغلاف الافتراضي</string>
+
+    <!-- Local manga translation -->
+    <string name="settings_group_manga_translation">ترجمة المانغا</string>
+    <string name="settings_manga_translation_model">نموذج الترجمة</string>
+    <string name="settings_manga_translation_model_missing">لم يتم تنزيل نموذج الترجمة من الإنجليزية إلى العربية بعد.</string>
+    <string name="settings_manga_translation_model_ready">نموذج الترجمة من الإنجليزية إلى العربية جاهز للعمل دون اتصال بالإنترنت.</string>
+    <string name="settings_manga_translation_model_downloading">جارٍ تنزيل نموذج الترجمة…</string>
+    <string name="settings_manga_translation_download">تنزيل نموذج الترجمة</string>
+    <string name="settings_manga_translation_download_again">إعادة تنزيل النموذج</string>
+    <string name="settings_manga_translation_download_wifi">يتم تنزيل النموذج عبر Wi-Fi. بعد اكتمال التنزيل يمكنك استخدام الترجمة دون اتصال بالإنترنت.</string>
+    <string name="settings_manga_translation_download_error">تعذّر تنزيل النموذج. تحقّق من اتصال Wi-Fi ثم حاول مجدداً.</string>
+    <string name="settings_manga_translation_download_done">تم تنزيل نموذج الترجمة بنجاح.</string>
 </resources>
