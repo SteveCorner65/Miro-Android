@@ -1170,12 +1170,18 @@
     <string name="settings_manga_translation_model_downloading">جارٍ تنزيل نموذج الترجمة…</string>
     <string name="settings_manga_translation_download">تنزيل نموذج الترجمة</string>
     <string name="settings_manga_translation_download_again">إعادة تنزيل النموذج</string>
-    <string name="settings_manga_translation_download_wifi">يتم تنزيل النموذج عبر Wi-Fi. بعد اكتمال التنزيل يمكنك استخدام الترجمة دون اتصال بالإنترنت.</string>
-    <string name="settings_manga_translation_download_error">تعذّر تنزيل النموذج. تحقّق من اتصال Wi-Fi ثم حاول مجدداً.</string>
+    <string name="settings_manga_translation_download_wifi">يتطلب التنزيل اتصالاً بالإنترنت، ويمكن استخدام Wi-Fi أو بيانات الهاتف. حجم النموذج نحو 30 ميغابايت، وبعد تنزيله تعمل الترجمة دون اتصال.</string>
+    <string name="settings_manga_translation_download_error">تعذّر تنزيل النموذج. تحقّق من اتصال الإنترنت والمساحة المتاحة ثم حاول مجدداً.</string>
     <string name="settings_manga_translation_download_done">تم تنزيل نموذج الترجمة بنجاح.</string>
     <string name="translate_page">ترجمة الصفحة</string>
     <string name="translation_model_required">نزّل نموذج الترجمة العربية من إعدادات القارئ أولاً.</string>
     <string name="translation_no_text">لم يتم العثور على نص قابل للقراءة في هذه الصفحة.</string>
     <string name="translation_result_title">معاينة الترجمة</string>
     <string name="translation_failed">تعذّرت ترجمة هذه الصفحة.</string>
+    <string name="translation_in_progress">جارٍ ترجمة الصفحة…</string>
+    <string name="translation_completed">تمت ترجمة %1$d من أصل %2$d منطقة نصية.</string>
+    <string name="translation_partial">تمت ترجمة %1$d من أصل %2$d منطقة نصية. تُركت %3$d مناطق دون تعديل لتجنّب تشويه الرسم.</string>
+    <string name="translation_no_safe_regions">تم العثور على النص، لكن الخلفية حوله لا تسمح بوضع الترجمة بأمان. تُركت الصفحة الأصلية دون تغيير.</string>
+    <string name="translation_page_changed">تغيّرت الصفحة أثناء الترجمة؛ لم تُطبّق النتيجة على صفحة أخرى.</string>
+    <string name="translation_page_too_large">هذه الصفحة كبيرة جداً لترجمتها بأمان على هذا الجهاز.</string>
 </resources>
