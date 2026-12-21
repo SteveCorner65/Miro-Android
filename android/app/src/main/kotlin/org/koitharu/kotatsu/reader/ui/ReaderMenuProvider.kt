@@ -8,6 +8,7 @@ import org.koitharu.kotatsu.R
 
 class ReaderMenuProvider(
 	private val onBookmark: () -> Unit,
+	private val onTranslatePage: () -> Unit,
 	private val isBookmarkAdded: () -> Boolean,
 	private val onSearchBook: () -> Unit,
 	private val onShowUpscalePreview: () -> Unit,
@@ -25,6 +26,7 @@ class ReaderMenuProvider(
 
 	override fun onPrepareMenu(menu: Menu) {
 		menu.findItem(R.id.action_epub_search)?.isVisible = isEpub()
+		menu.findItem(R.id.action_translate_page)?.isVisible = !isEpub()
 		menu.findItem(R.id.action_bookmark)?.isVisible = false
 		menu.findItem(R.id.action_upscale_preview)?.isVisible = isUpscaleActive()
 	}
@@ -33,6 +35,11 @@ class ReaderMenuProvider(
 		return when (menuItem.itemId) {
 			R.id.action_epub_search -> {
 				onSearchBook()
+				true
+			}
+
+			R.id.action_translate_page -> {
+				onTranslatePage()
 				true
 			}
 
