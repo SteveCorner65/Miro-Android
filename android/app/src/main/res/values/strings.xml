@@ -1999,12 +1999,18 @@
     <string name="settings_manga_translation_model_downloading">Downloading the translation model…</string>
     <string name="settings_manga_translation_download">Download translation model</string>
     <string name="settings_manga_translation_download_again">Download model again</string>
-    <string name="settings_manga_translation_download_wifi">The model downloads over Wi-Fi. You can use it offline after the download finishes.</string>
-    <string name="settings_manga_translation_download_error">Could not download the model. Check your Wi-Fi connection and try again.</string>
+    <string name="settings_manga_translation_download_wifi">An internet connection is required. Wi-Fi or mobile data can be used. The model is about 30 MB; translation works offline after download.</string>
+    <string name="settings_manga_translation_download_error">Could not download the model. Check your internet connection and available storage, then try again.</string>
     <string name="settings_manga_translation_download_done">Translation model downloaded successfully.</string>
     <string name="translate_page">Translate page</string>
     <string name="translation_model_required">Download the Arabic translation model in Reader settings first.</string>
     <string name="translation_no_text">No readable text was detected on this page.</string>
     <string name="translation_result_title">Translation preview</string>
     <string name="translation_failed">Could not translate this page.</string>
+    <string name="translation_in_progress">Translating page…</string>
+    <string name="translation_completed">Translated %1$d of %2$d text regions.</string>
+    <string name="translation_partial">Translated %1$d of %2$d text regions. %3$d were left unchanged to avoid damaging the artwork.</string>
+    <string name="translation_no_safe_regions">Text was detected, but the surrounding artwork was not suitable for safe lettering. The original page was left unchanged.</string>
+    <string name="translation_page_changed">The page changed while translation was running. The result was not applied to another page.</string>
+    <string name="translation_page_too_large">This page is too large to translate safely on this device.</string>
 </resources>
