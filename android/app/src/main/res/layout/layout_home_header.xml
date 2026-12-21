@@ -22,6 +22,7 @@
             android:id="@+id/header_brand"
             android:layout_width="42dp"
             android:layout_height="42dp"
+            android:contentDescription="@string/home_brand_preferences"
             android:foreground="?attr/selectableItemBackgroundBorderless">
 
             <androidx.appcompat.widget.AppCompatImageView
