@@ -108,8 +108,8 @@ private fun ReaderScreen(
 		try {
 			translationModelReady = translationEngine.isTranslationModelDownloaded()
 			translationModelError = false
-		} catch (_: CancellationException) {
-			throw
+		} catch (cancelled: CancellationException) {
+			throw cancelled
 		} catch (_: Exception) {
 			translationModelReady = false
 			translationModelError = true
