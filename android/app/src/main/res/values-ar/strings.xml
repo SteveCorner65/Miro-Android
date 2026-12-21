@@ -666,4 +666,37 @@
     <string name="exclude_nsfw_from_suggestions_summary">لن تظهر المانغا المخصصة للبالغين في الاقتراحات. قد لا يعمل هذا الخيار بدقة مع بعض المصادر.</string>
     <string name="error_non_file_uri">لا يمكن استخدام المسار المحدد لأنه لا يشير إلى ملف أو دليل.</string>
     <string name="manga_override_hint">ستؤثر هذه التغييرات على كيفية عرض المانجا في التطبيق.</string>
+
+    <!-- Miro home screen -->
+    <string name="home_feed_updates">آخر التحديثات</string>
+    <string name="home_new_chapters">%1$d جديد</string>
+    <string name="home_continue_on">متابعة على %1$s</string>
+    <string name="home_continue_reading">متابعة القراءة</string>
+    <string name="home_recently_released">صدر حديثًا</string>
+    <string name="home_popular">الأكثر شعبية</string>
+    <string name="home_new_chapters_row">الفصول الجديدة</string>
+    <string name="home_trending_badge">#%1$d رائج</string>
+    <string name="home_updates_and_feed">التحديثات والخلاصة</string>
+    <string name="home_surprise_me">فاجئني</string>
+    <string name="home_chapter_short">فصل %1$d</string>
+    <string name="home_see_all">عرض الكل</string>
+    <string name="home_edge_details">عرض التفاصيل</string>
+    <string name="home_continue_watching">متابعة المشاهدة</string>
+    <string name="home_new_episodes_row">الحلقات الجديدة</string>
+    <string name="home_new_releases_row">الإصدارات الجديدة</string>
+    <string name="home_new_episodes">%1$d جديد</string>
+    <string name="home_episode_short">حلقة %1$d</string>
+    <string name="ds_mode_manga">مانغا</string>
+    <string name="ds_mode_novel">رواية</string>
+    <string name="ds_mode_anime">أنمي</string>
+    <string name="watch">مشاهدة</string>
+    <string name="ds_filters_apply">تطبيق</string>
+    <string name="ds_filters_reset">إعادة ضبط</string>
+    <string name="ds_home_filters_title">فلاتر الصفحة الرئيسية</string>
+    <string name="ds_home_sources_all">الكل</string>
+    <string name="ds_home_sources_none">لم يتم تفعيل أي مصدر لهذا الوضع بعد.</string>
+    <string name="ds_home_sources_title">مصادر الصفحة الرئيسية</string>
+    <string name="ds_open_not_found">لم نعثر على العنوان بأي من أسمائه. سيتم البحث عنه بدلًا من ذلك.</string>
+    <string name="ds_prefs_layout_summary">%1$s · %2$d قسمًا مفعّلًا</string>
+
 </resources>
