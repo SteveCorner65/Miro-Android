@@ -431,13 +431,25 @@ internal class PageAssistance(private val activity: ReaderActivity) {
     }
 
     private fun surround(bitmap: Bitmap, r: Rect): Int {
-        fun pixel(x: Int, y: Int) = bitmap.getPixel(x.coerceIn(0, bitmap.width-1), y.coerceIn(0, bitmap.height-1))
-        val samples = (1..5).flatMap { i ->
-            val x = r.left + i*r.width()/6
-            val y = r.top + i*r.height()/6
-            listOf(pixel(x, r.top-2), pixel(x, r.bottom+2), pixel(r.left-2, y), pixel(r.right+2, y))
+        fun pixel(x: Int, y: Int) = bitmap.getPixel(x.coerceIn(0, bitmap.width - 1), y.coerceIn(0, bitmap.height - 1))
+        val insetX = (r.width() * .035f).toInt().coerceAtLeast(1)
+        val insetY = (r.height() * .035f).toInt().coerceAtLeast(1)
+        val left = (r.left + insetX).coerceAtMost(r.right)
+        val right = (r.right - insetX).coerceAtLeast(r.left)
+        val top = (r.top + insetY).coerceAtMost(r.bottom)
+        val bottom = (r.bottom - insetY).coerceAtLeast(r.top)
+        val samples = (1..9).flatMap { i ->
+            val x = left + (right - left) * i / 10
+            val y = top + (bottom - top) * i / 10
+            listOf(pixel(x, top), pixel(x, bottom), pixel(left, y), pixel(right, y))
         }
-        return samples.sortedBy { Color.red(it)*3 + Color.green(it)*6 + Color.blue(it) }[samples.size / 2]
+        // The dominant quantized border color is more robust than selecting a brightness median:
+        // white/colored balloon interiors usually contribute many matching edge pixels.
+        return samples.groupingBy { color ->
+            (Color.red(color) shr 3 shl 10) or (Color.green(color) shr 3 shl 5) or (Color.blue(color) shr 3)
+        }.eachCount().maxByOrNull { it.value }?.key?.let { key ->
+            Color.rgb(((key shr 10) and 31) * 255 / 31, ((key shr 5) and 31) * 255 / 31, (key and 31) * 255 / 31)
+        } ?: Color.WHITE
     }
 
     private suspend fun savePageBand(view: SubsamplingScaleImageView, band: Band, source: String, target: String, bubbles: List<Bubble>) = withContext(Dispatchers.IO) {
