@@ -442,7 +442,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 
     private suspend fun savePageBand(view: SubsamplingScaleImageView, band: Band, source: String, target: String, bubbles: List<Bubble>) = withContext(Dispatchers.IO) {
         val uri = images[view]?.uri?.toString().orEmpty()
-        val key = "miro-vision-v4|$glossarySignature|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
+        val key = "miro-vision-v5|$glossarySignature|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
         val name = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         val folder = java.io.File(activity.cacheDir, "reader-lettering").apply { mkdirs() }
         val file = java.io.File(folder, "$name.json")
@@ -456,7 +456,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 
     private suspend fun loadPageBand(view: SubsamplingScaleImageView, band: Band, source: String, target: String): List<Bubble>? = withContext(Dispatchers.IO) {
         val uri = images[view]?.uri?.toString().orEmpty()
-        val key = "miro-vision-v4|$glossarySignature|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
+        val key = "miro-vision-v5|$glossarySignature|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
         val name = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         val file = java.io.File(java.io.File(activity.cacheDir, "reader-lettering"), "$name.json")
         if (!file.isFile) return@withContext null
@@ -526,6 +526,16 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 
     private val hangul = Regex("[가-힣ㄱ-ㅎㅏ-ㅣᄀ-ᇿ]")
 
+    /** Match whole Latin words so a glossary entry like "System" does not alter "systematic". */
+    private fun glossarySourceRegex(source: String): Regex {
+        val quoted = Regex.escape(source)
+        val before = if (source.first().isAsciiWordChar()) "(?<![\\p{L}\\p{N}])" else ""
+        val after = if (source.last().isAsciiWordChar()) "(?![\\p{L}\\p{N}])" else ""
+        return Regex(before + quoted + after, RegexOption.IGNORE_CASE)
+    }
+
+    private fun Char.isAsciiWordChar() = this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9'
+
     private suspend fun translateLines(
         lines: List<String>,
         target: String,
@@ -541,7 +551,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
             entries.foldIndexed(line) { index, text, entry ->
                 val token = "MIROTERMZXQ${index}QXZ"
                 replacements[token] = entry.target
-                Regex(Regex.escape(entry.source), RegexOption.IGNORE_CASE).replace(text, token)
+                glossarySourceRegex(entry.source).replace(text, token)
             }
         }
         fun restore(values: List<String>) = values.map { value ->
