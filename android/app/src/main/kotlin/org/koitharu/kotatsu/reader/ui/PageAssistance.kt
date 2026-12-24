@@ -191,6 +191,12 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                                                         image, source, if (translate) target else null,
                                                         if (webScroll) "webtoon" else readingLayout,
                                                         seriesGlossary,
+                                                        RectF(
+                                                            0f,
+                                                            ((top - slice.top).toFloat() / slice.height()).coerceIn(0f, 1f),
+                                                            1f,
+                                                            ((minOf(height, top + step) - slice.top).toFloat() / slice.height()).coerceIn(0f, 1f),
+                                                        ),
                                                     )
                                                         .mapNotNull { (rect, text) ->
                                                             val cy = slice.top + rect.centerY() * sy
@@ -436,7 +442,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 
     private suspend fun savePageBand(view: SubsamplingScaleImageView, band: Band, source: String, target: String, bubbles: List<Bubble>) = withContext(Dispatchers.IO) {
         val uri = images[view]?.uri?.toString().orEmpty()
-        val key = "miro-vision-v3|$glossarySignature|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
+        val key = "miro-vision-v4|$glossarySignature|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
         val name = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         val folder = java.io.File(activity.cacheDir, "reader-lettering").apply { mkdirs() }
         val file = java.io.File(folder, "$name.json")
@@ -450,7 +456,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 
     private suspend fun loadPageBand(view: SubsamplingScaleImageView, band: Band, source: String, target: String): List<Bubble>? = withContext(Dispatchers.IO) {
         val uri = images[view]?.uri?.toString().orEmpty()
-        val key = "miro-vision-v3|$glossarySignature|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
+        val key = "miro-vision-v4|$glossarySignature|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
         val name = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         val file = java.io.File(java.io.File(activity.cacheDir, "reader-lettering"), "$name.json")
         if (!file.isFile) return@withContext null
