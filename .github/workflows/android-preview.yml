@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
   # Remove this push block once the branch experiment is merged and tested.
   push:
-    branches: [desktop]
+    branches: [desktop, rebuild/miro-yugen-0.1.8]
     paths: ['android/**', '.github/workflows/android-preview.yml']
 
 permissions:
@@ -90,7 +90,7 @@ jobs:
           fi
           SHORT_SHA=$(git rev-parse --short HEAD)
           SAFE_REF=$(echo "${GITHUB_REF_NAME}" | tr '/ ' '__')
-          DEST="Yugen-preview-${SAFE_REF}-${SHORT_SHA}.apk"
+          DEST="Miro-preview-${SAFE_REF}-${SHORT_SHA}.apk"
           cp "$APK" "$DEST"
 
           SHA256=$(sha256sum "$DEST" | awk '{print $1}')
@@ -102,8 +102,8 @@ jobs:
 
           # Write release details to the run summary.
           {
-            echo "**Preview build of \`${GITHUB_REF_NAME}\`** — non-debuggable, no dev tooling, installs"
-            echo "as a separate app (\`com.kotatsu.deepsync.preview\`, \"DeepSync Preview\")."
+            echo "**Miro preview build of \`${GITHUB_REF_NAME}\`** — non-debuggable, no dev tooling, installs"
+            echo "as a separate app (\`com.kotatsu.deepsync.preview\`, \"Miro Preview\")."
             echo ""
             echo "| Field | Value |"
             echo "| --- | --- |"
