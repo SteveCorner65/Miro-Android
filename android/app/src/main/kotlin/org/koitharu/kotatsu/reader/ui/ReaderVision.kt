@@ -100,13 +100,14 @@ internal class ReaderVision private constructor(private val config: JSONObject) 
         val honorificRule = if (glossary?.retainHonorifics == true) {
             " Preserve Japanese and Korean honorific suffixes when they are meaningful; do not silently remove them."
         } else ""
-        val glossaryPrompt = if (glossaryRules.isNotBlank()) {
-            """
-            SERIES GLOSSARY — these mappings are authoritative and must be applied consistently:
-            $glossaryRules
-            Do not translate glossary source names or terms differently. If a glossary entry is a character name,
-            preserve its exact target spelling. $honorificRule
-            """.trimIndent()
+        val glossaryPrompt = if (glossaryRules.isNotBlank() || honorificRule.isNotBlank()) {
+            val mappings = if (glossaryRules.isNotBlank()) """
+                SERIES GLOSSARY — these mappings are authoritative and must be applied consistently:
+                $glossaryRules
+                Do not translate glossary source names or terms differently. If a glossary entry is a character name,
+                preserve its exact target spelling.
+            """.trimIndent() else ""
+            listOf(mappings, honorificRule.trim()).filter { it.isNotBlank() }.joinToString("\n")
         } else ""
         val prompt = """
             Read the WHOLE comic image first, then understand the scene before translating any text.
