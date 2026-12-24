@@ -68,6 +68,7 @@ internal class ReaderVision private constructor(private val config: JSONObject) 
         target: String?,
         order: String,
         glossary: SeriesGlossary? = null,
+        focusRegion: RectF? = null,
     ): List<Pair<RectF, String>> = withContext(Dispatchers.IO) {
         val gemini = config.getBoolean("gemini")
         val model = config.getString("model").trim().removePrefix("models/")
@@ -109,11 +110,20 @@ internal class ReaderVision private constructor(private val config: JSONObject) 
             """.trimIndent() else ""
             listOf(mappings, honorificRule.trim()).filter { it.isNotBlank() }.joinToString("\n")
         } else ""
+        val focusTop = ((focusRegion?.top ?: 0f).coerceIn(0f, 1f) * 1000f).toInt()
+        val focusBottom = ((focusRegion?.bottom ?: 1f).coerceIn(0f, 1f) * 1000f).toInt()
+        val focusInstruction = if (focusTop == 0 && focusBottom == 1000) "" else """
+            FOCUS REGION: y=\${focusTop}..\${focusBottom} on the 0..1000 vertical image scale.
+            The image includes narrow context margins above and below this region. Read those margins to understand
+            panel continuity, pronouns, replies and the scene, but translate and return ONLY text blocks whose
+            center is inside the focus region. Never omit or duplicate text inside the focus region.
+        """.trimIndent()
         val prompt = """
             Read the WHOLE comic image first, then understand the scene before translating any text.
             Reading order: $order. Source language code: $source.
             $task
             $glossaryPrompt
+            $focusInstruction
             Use visual context to identify who is speaking, who is being addressed, and whether a line is a
             question, reply, thought, narration, shout, joke, threat or sound. Interpret idioms and short replies
             in context; do not translate them literally when that changes their meaning.
