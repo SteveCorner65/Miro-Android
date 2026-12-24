@@ -1,26 +1,20 @@
 name: Android preview build
 
-# Builds a standalone "preview" APK on manual dispatch.
-# The preview variant is a non-debuggable build with none of the debug-only tooling
-# (no LeakCanary/StrictMode/debug settings/ACRA-debug) and its own applicationId suffix, so it
-# installs alongside the store build. R8/resource shrinking is intentionally OFF so the APK
-# installs cleanly when sideloaded. It is signed with the same permanent keystore as the release build
-# (the KEYSTORE_BASE64 / RELEASE_* repository secrets), so a new preview installs over the old one without
-# reinstalling. Without those secrets it falls back to the debug key and says so in the run summary.
-#
-# The APK is published as a workflow artifact (zipped by GitHub) for anyone who prefers the Actions tab.
-# The SHA-256/SHA-1/MD5 hashes are printed to the run summary.
+# Builds a standalone "preview" APK on manual dispatch or selected development branches.
+# The preview variant has its own applicationId suffix, so it installs alongside the regular
+# Miro app and Yugen. R8/resource shrinking is intentionally OFF for reliable sideloading.
+# It uses the release keystore when configured, otherwise it falls back to the debug key.
+# The APK is published as a workflow artifact and its checksums are printed in the run summary.
 on:
   workflow_dispatch:
-  # Remove this push block once the branch experiment is merged and tested.
+  # Temporary build verification for the Miro translation-quality branch.
   push:
-    branches: [desktop, rebuild/miro-yugen-0.1.8]
+    branches: [desktop, rebuild/miro-yugen-0.1.8, feature/miro-translation-quality]
     paths: ['android/**', '.github/workflows/android-preview.yml']
 
 permissions:
   contents: read
 
-# Only keep the latest preview build per branch/ref running.
 concurrency:
   group: preview-build-${{ github.ref }}
   cancel-in-progress: true
@@ -100,10 +94,9 @@ jobs:
 
           echo "apk_name=${DEST}" >> "$GITHUB_OUTPUT"
 
-          # Write release details to the run summary.
           {
-            echo "**Miro preview build of \`${GITHUB_REF_NAME}\`** — non-debuggable, no dev tooling, installs"
-            echo "as a separate app (\`com.kotatsu.deepsync.preview\`, \"Miro Preview\")."
+            echo "**Miro preview build of \`${GITHUB_REF_NAME}\`** — standalone preview package."
+            echo "Package: \`com.stevecorner65.miro.preview\` (Miro Preview)."
             echo ""
             echo "| Field | Value |"
             echo "| --- | --- |"
