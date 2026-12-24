@@ -17,9 +17,13 @@ import org.koitharu.kotatsu.reader.ui.epub.NovelTranslationLanguages
 @Composable
 internal fun PageAssistanceControls(onStarted: () -> Unit) {
     val context = LocalContext.current
-    val session = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
-        .filterIsInstance<ReaderActivity>().firstOrNull()?.pageAssistance ?: return
+    val reader = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+        .filterIsInstance<ReaderActivity>().firstOrNull() ?: return
+    val session = reader.pageAssistance
     var dialog by remember { mutableStateOf("") }
+    var glossaryEditor by remember { mutableStateOf(false) }
+    var glossaryText by remember { mutableStateOf("") }
+    var retainHonorifics by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         QsActionCard(
             icon = R.drawable.ic_language,
@@ -72,6 +76,16 @@ internal fun PageAssistanceControls(onStarted: () -> Unit) {
                     "ltr" to "Page · left to right",
                     "webtoon" to "Webtoon · top to bottom",
                 )) { readingLayout = it }
+                QsActionRow(
+                    R.drawable.ic_menu_book,
+                    "Series glossary",
+                    "Keep character names and terms consistent",
+                ) {
+                    val glossary = reader.pageTranslationGlossary()
+                    glossaryText = org.koitharu.kotatsu.reader.ui.epub.translate.GlossaryText.format(glossary?.entries.orEmpty())
+                    retainHonorifics = glossary?.retainHonorifics == true
+                    glossaryEditor = true
+                }
             } else {
                 LanguageChoice("Page language", script, listOf("auto" to "Detect automatically") + NovelTranslationLanguages.all) { script = it }
                 LanguageChoice("Voice language", language, NovelTranslationLanguages.all) { language = it }
@@ -89,6 +103,47 @@ internal fun PageAssistanceControls(onStarted: () -> Unit) {
             )
             Spacer(Modifier.height(12.dp))
         }
+    }
+    if (glossaryEditor) {
+        AlertDialog(
+            onDismissRequest = { glossaryEditor = false },
+            title = { Text("Series glossary") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Add one mapping per line. Example: Jinwoo => جين وو | name",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedTextField(
+                        value = glossaryText,
+                        onValueChange = { glossaryText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 6,
+                        maxLines = 10,
+                        label = { Text("Source => Arabic translation") },
+                    )
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("Keep meaningful honorifics", Modifier.weight(1f))
+                        Switch(checked = retainHonorifics, onCheckedChange = { retainHonorifics = it })
+                    }
+                    Text(
+                        "Use | name for character names. These rules apply to AI translation for this series.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    reader.savePageTranslationGlossary(glossaryText, retainHonorifics)
+                    if (session.translating) session.clear()
+                    glossaryEditor = false
+                }) { Text("Save glossary") }
+            },
+            dismissButton = {
+                TextButton(onClick = { glossaryEditor = false }) { Text("Cancel") }
+            },
+        )
     }
 }
 
