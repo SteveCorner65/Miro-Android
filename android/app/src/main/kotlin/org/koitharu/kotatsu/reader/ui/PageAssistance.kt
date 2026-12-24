@@ -250,7 +250,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                                             bubbles = if (translate && vision == null && raw.isNotEmpty()) {
                                                 status = "Translating…"
                                                 raw.chunked(12).flatMap { group ->
-                                                    val result = translateLines(group.map { it.text }, target, source)
+                                                    val result = translateLines(group.map { it.text }, target, source, seriesGlossary)
                                                     detectedLanguage = result.second?.let(org.koitharu.kotatsu.reader.ui.epub.NovelTranslationLanguages::nameOf)
                                                     group.mapIndexed { i, item -> item.copy(text = result.first[i]) }
                                                 }
@@ -520,21 +520,43 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 
     private val hangul = Regex("[가-힣ㄱ-ㅎㅏ-ㅣᄀ-ᇿ]")
 
-    private suspend fun translateLines(lines: List<String>, target: String, source: String): Pair<List<String>, String?> {
-        val korean = lines.any { hangul.containsMatchIn(it) }
+    private suspend fun translateLines(
+        lines: List<String>,
+        target: String,
+        source: String,
+        glossary: org.koitharu.kotatsu.reader.ui.epub.translate.SeriesGlossary? = null,
+    ): Pair<List<String>, String?> {
+        val entries = glossary?.entries.orEmpty()
+            .filter { it.source.isNotBlank() && it.target.isNotBlank() }
+            .sortedByDescending { it.source.length }
+            .take(80)
+        val replacements = linkedMapOf<String, String>()
+        val protectedLines = lines.map { line ->
+            entries.foldIndexed(line) { index, text, entry ->
+                val token = "MIROTERMZXQ${index}QXZ"
+                replacements[token] = entry.target
+                Regex(Regex.escape(entry.source), RegexOption.IGNORE_CASE).replace(text, token)
+            }
+        }
+        fun restore(values: List<String>) = values.map { value ->
+            replacements.entries.fold(value) { text, (token, targetText) -> text.replace(token, targetText) }
+        }
+        val korean = protectedLines.any { hangul.containsMatchIn(it) }
         val lang = when {
             source != "auto" -> source
-            korean && lines.all { hangul.containsMatchIn(it) } -> "ko"
+            korean && protectedLines.all { hangul.containsMatchIn(it) } -> "ko"
             else -> null
         }
-        val result = request(lines, target, lang)
-        if (!korean || target.startsWith("ko")) return result
-        val remaining = result.first.indices.filter { hangul.containsMatchIn(result.first[it]) && hangul.containsMatchIn(lines[it]) }
-        if (remaining.isEmpty()) return result
-        val retry = request(remaining.map { lines[it].replace(Regex("\\s+"), " ").trim() }, target, "ko")
+        val result = request(protectedLines, target, lang)
+        if (!korean || target.startsWith("ko")) return restore(result.first) to result.second
+        val remaining = result.first.indices.filter {
+            hangul.containsMatchIn(result.first[it]) && hangul.containsMatchIn(protectedLines[it])
+        }
+        if (remaining.isEmpty()) return restore(result.first) to result.second
+        val retry = request(remaining.map { protectedLines[it].replace(Regex("\\s+"), " ").trim() }, target, "ko")
         val corrected = result.first.toMutableList()
         remaining.forEachIndexed { i, index -> corrected[index] = retry.first[i] }
-        return corrected to "ko"
+        return restore(corrected) to "ko"
     }
 
     private suspend fun recognizePanel(
