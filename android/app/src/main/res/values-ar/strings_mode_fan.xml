@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ds_mode_open_details">فتح التفاصيل</string>
+    <string name="ds_mode_fan_hint">أفلت للاختيار · اضغط مطولاً %1$s ثانية للتفاصيل</string>
+    <string name="ds_mode_cycle">تبديل الوضع: %1$s</string>
+</resources>

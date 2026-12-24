@@ -540,7 +540,7 @@ private fun NovelReaderScreen(
 				}
 				item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 				item {
-					SettingsGroup(title = "Controls") {
+					SettingsGroup(title = stringResource(R.string.settings_group_controls)) {
 						item { pos ->
 							NavigationSettingsItem(
 								title = stringResource(R.string.novel_bars_customize),

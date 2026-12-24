@@ -33,6 +33,29 @@ class TextShield private constructor(private val rules: List<Rule>) {
 		}
 	}
 
+	/**
+	 * Restores markers only if every placeholder emitted by [protect] came back intact.
+	 * Returns null when an on-device model dropped, duplicated, or corrupted any marker.
+	 */
+	fun restoreOrNull(translated: String, shielded: Shielded): String? {
+		if (shielded.replacements.isEmpty()) return translated
+		val seen = mutableSetOf<Int>()
+		var invalid = false
+		val restored = MARKER.replace(translated) { match ->
+			val index = match.groupValues[1].toIntOrNull()
+			val replacement = index?.let(shielded.replacements::getOrNull)
+			if (replacement == null) {
+				invalid = true
+				match.value
+			} else {
+				seen += index
+				replacement
+			}
+		}
+		if (invalid || seen.size != shielded.replacements.size) return null
+		return restored
+	}
+
 	companion object {
 
 		private const val OPEN = "QZ"

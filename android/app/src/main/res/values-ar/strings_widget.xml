@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_continue_reading">متابعة القراءة</string>
+    <string name="widget_continue_reading_description">استأنف آخر مانغا قرأتها بلمسة واحدة</string>
+    <string name="widget_continue_reading_empty">لا يوجد سجل قراءة بعد</string>
+    <string name="widget_continue_reading_open">فتح</string>
+    <string name="widget_chapter_position">%1$d / %2$d</string>
+    <string name="widget_progress_percent">%1$d%%</string>
+    <string name="widget_stats">إحصائيات القراءة</string>
+    <string name="widget_stats_description">تابع وقت قراءتك وسلسلة الأيام المتواصلة</string>
+    <string name="widget_stats_empty">ابدأ القراءة لعرض الإحصائيات</string>
+    <string name="widget_stats_today">اليوم</string>
+    <string name="widget_stats_minutes_short">%1$d د</string>
+    <string name="widget_stats_hours_short">%1$d س %2$d د</string>
+    <string name="widget_streak">سلسلة القراءة</string>
+    <string name="widget_streak_description">سلسلة قراءتك الحالية وأفضل رقم لك</string>
+    <string name="widget_streak_days">يوم متواصل</string>
+    <string name="widget_streak_best">أفضل سلسلة</string>
+    <string name="widget_favorites">المفضلة</string>
+    <string name="widget_favorites_description">ثبّت حتى 3 أعمال مفضلة على شاشتك الرئيسية</string>
+    <string name="widget_favorites_empty">اضغط على خانة لتثبيت عمل مفضل</string>
+    <string name="widget_favorites_configure">اختيار المفضلة المثبتة</string>
+    <string name="widget_favorites_config_title">تثبيت المفضلة</string>
+    <string name="widget_favorites_no_favorites">لا توجد أعمال في المفضلة بعد. أضف بعض المانغا إلى مفضلتك أولاً.</string>
+    <string name="widget_favorites_pin_counter">تم تثبيت %1$d / %2$d</string>
+    <string name="widget_favorites_limit_reached">يمكنك تثبيت حتى %1$d أعمال مفضلة</string>
+    <string name="widget_history">قُرئت مؤخراً</string>
+    <string name="widget_history_description">تصفّح آخر الأعمال التي قرأتها وعُد إليها مباشرة</string>
+    <string name="widget_history_empty">لم تتم قراءة أي عمل بعد</string>
+    <string name="widget_history_read">متابعة القراءة</string>
+    <string name="widget_history_style">نمط الأداة المصغّرة</string>
+    <string name="widget_history_style_icon">شبكة أيقونات</string>
+    <string name="widget_history_style_list">قائمة</string>
+    <string name="widget_cover_content_description">غلاف المانغا</string>
+</resources>

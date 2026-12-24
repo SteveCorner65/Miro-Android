@@ -63,10 +63,16 @@ object BitmapDecoderCompat {
 	 * subsample during decoding, avoiding a full-resolution allocation for extremely tall pages.
 	 */
 	@Blocking
-	fun decodeScaled(stream: InputStream, type: MimeType?, maxPixels: Long): Bitmap {
+	fun decodeScaled(
+		stream: InputStream,
+		type: MimeType?,
+		maxPixels: Long,
+		maxBytes: Long = Long.MAX_VALUE,
+	): Bitmap {
 		require(maxPixels > 0L) { "maxPixels must be positive." }
-		val bytes = stream.toByteBuffer()
-		val byteBuffer = bytes.duplicate()
+		require(maxBytes > 0L) { "maxBytes must be positive." }
+		val data = readBytesBounded(stream, maxBytes)
+		val byteBuffer = ByteBuffer.wrap(data)
 		val isAvif = type?.subtype == FORMAT_AVIF || AvifDecoder.isAvifImage(byteBuffer.duplicate())
 		if (isAvif && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
 			val info = Info()
@@ -81,6 +87,8 @@ object BitmapDecoderCompat {
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			return ImageDecoder.decodeBitmap(ImageDecoder.createSource(byteBuffer)) { decoder, info, _ ->
+				// MangaPageRenderer samples pixels via Bitmap.getPixel(), which throws on HARDWARE bitmaps.
+				decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
 				val pixels = info.size.width.toLong() * info.size.height.toLong()
 				if (pixels > maxPixels) {
 					val scale = kotlin.math.sqrt(maxPixels.toDouble() / pixels)
@@ -91,7 +99,6 @@ object BitmapDecoderCompat {
 			}
 		}
 
-		val data = ByteArray(byteBuffer.remaining()).also { byteBuffer.get(it) }
 		val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
 		BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
 		if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
@@ -104,6 +111,22 @@ object BitmapDecoderCompat {
 			BitmapFactory.decodeByteArray(data, 0, data.size, options),
 			type?.subtype,
 		)
+	}
+
+	private fun readBytesBounded(stream: InputStream, maxBytes: Long): ByteArray {
+		val buffer = ByteArray(16 * 1024)
+		val out = java.io.ByteArrayOutputStream()
+		var total = 0L
+		while (true) {
+			val read = stream.read(buffer)
+			if (read == -1) break
+			total += read
+			if (total > maxBytes) {
+				throw ImageTooLargeException()
+			}
+			out.write(buffer, 0, read)
+		}
+		return out.toByteArray()
 	}
 
 	private fun calculateSampleSize(width: Int, height: Int, maxPixels: Long): Int {

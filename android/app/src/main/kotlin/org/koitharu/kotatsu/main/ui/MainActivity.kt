@@ -222,9 +222,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		if (actions != null) viewBinding.buttonOverflow.apply {
 			iconSize = (22 * density).toInt()
 			setIconResource(if (getsuHeader) R.drawable.ic_getsu_crest else R.drawable.ic_yugen_logo_header)
-				// This is a full-colour bitmap logo, not a monochrome UI glyph.
-				// MaterialButton's shared iconTint turns its opaque image into a solid square.
-				iconTint = null
+			// Miro's logo is a full-colour bitmap, not a monochrome UI glyph.
+			// MaterialButton's shared iconTint turns its opaque image into a solid square.
+			iconTint = if (getsuHeader) ColorStateList.valueOf(controlsTint) else null
 			viewBinding.libraryBrand?.setBackgroundResource(
 				if (getsuHeader || !glass) R.drawable.bg_getsu_header_mark else R.drawable.bg_yugen_frost_circle,
 			)

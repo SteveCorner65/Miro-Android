@@ -146,6 +146,7 @@ open class DoubleReaderFragment : BaseReaderFragment<FragmentReaderDoubleBinding
 	override fun isCurrentPageTranslated(): Boolean {
 		val recyclerView = viewBinding?.recyclerView ?: return false
 		val position = getCurrentItem()
+		if (position < 0) return false
 		val holder = recyclerView.findViewHolderForAdapterPosition(position) as? BasePageHolder<*> ?: return false
 		return holder.isPageTranslated()
 	}
@@ -153,13 +154,16 @@ open class DoubleReaderFragment : BaseReaderFragment<FragmentReaderDoubleBinding
 	override fun restoreOriginalPage(): Boolean {
 		val recyclerView = viewBinding?.recyclerView ?: return false
 		val position = getCurrentItem()
+		if (position < 0) return false
 		val holder = recyclerView.findViewHolderForAdapterPosition(position) as? BasePageHolder<*> ?: return false
 		return holder.restoreOriginalPage()
 	}
 
 	override fun getCurrentState(): ReaderState? = viewBinding?.run {
 		val adapter = recyclerView.adapter as? BaseReaderAdapter<*>
-		val page = adapter?.getItemOrNull(getCurrentItem()) ?: return@run null
+		val position = getCurrentItem()
+		if (position < 0) return@run null
+		val page = adapter?.getItemOrNull(position) ?: return@run null
 		ReaderState(
 			chapterId = page.chapterId,
 			page = page.index,
@@ -171,8 +175,12 @@ open class DoubleReaderFragment : BaseReaderFragment<FragmentReaderDoubleBinding
 		viewModel.onCurrentPageChanged(lowerPos, upperPos)
 	}
 
-	private fun getCurrentItem() = (requireViewBinding().recyclerView.layoutManager as LinearLayoutManager)
-		.findFirstCompletelyVisibleItemPosition().toPagePosition()
+	private fun getCurrentItem(): Int {
+		val lm = requireViewBinding().recyclerView.layoutManager as LinearLayoutManager
+		val complete = lm.findFirstCompletelyVisibleItemPosition()
+		val pos = if (complete != RecyclerView.NO_POSITION) complete else lm.findFirstVisibleItemPosition()
+		return if (pos == RecyclerView.NO_POSITION) RecyclerView.NO_POSITION else pos.toPagePosition()
+	}
 
 	private fun Int.toPagePosition() = this and 1.inv()
 

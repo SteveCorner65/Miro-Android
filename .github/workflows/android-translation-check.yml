@@ -3,7 +3,7 @@ name: Manga translation verification
 on:
   workflow_dispatch:
   push:
-    branches: [feature/local-manga-translation]
+    branches: [main, dev/miro-completion, feature/local-manga-translation]
     paths:
       - 'android/**'
       - '.github/workflows/android-translation-check.yml'

@@ -83,10 +83,8 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 	var skipErrors by rememberIntPref(AppSettings.KEY_NOVEL_SKIP_ERRORS, 2)
 
 	var translate by rememberBooleanPref(AppSettings.KEY_NOVEL_TRANSLATE, false)
-	var engine by rememberStringPref(AppSettings.KEY_NOVEL_TRANSLATE_ENGINE, "google_scraper")
 	var sourceLang by rememberStringPref(AppSettings.KEY_NOVEL_TRANSLATE_SOURCE, "auto")
 	var targetLang by rememberStringPref(AppSettings.KEY_NOVEL_TRANSLATE_TARGET, "en")
-	var autoDownload by rememberBooleanPref(AppSettings.KEY_NOVEL_TRANSLATE_AUTO_DL, true)
 	var autoTranslateDownloads by rememberBooleanPref(AppSettings.KEY_NOVEL_TRANSLATE_AUTO_DOWNLOADS, false)
 
 	var overrides by remember { mutableStateOf(settings.novelDelayOverrides) }
@@ -126,7 +124,7 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 						valueFrom = 0,
 						valueTo = 10_000,
 						stepSize = 100,
-						valueLabel = { "%.1f s".format(it / 1000f) },
+						valueLabel = { context.getString(R.string.settings_novel_seconds_short, it / 1000f) },
 						onValueChange = { delayMs = it },
 						shape = pos.shape,
 						enabled = throttle,
@@ -166,7 +164,10 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 						valueFrom = 0,
 						valueTo = 20,
 						stepSize = 1,
-						valueLabel = { if (it == 0) "Off" else "After $it errors" },
+						valueLabel = {
+							if (it == 0) context.getString(R.string.disabled)
+							else context.getString(R.string.settings_novel_after_errors, it)
+						},
 						onValueChange = { skipErrors = it },
 						shape = pos.shape,
 					)
@@ -199,12 +200,10 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 					)
 				}
 				item { pos ->
-					ListSettingsItem(
+					ActionSettingsItem(
 						title = stringResource(R.string.settings_novel_translation_engine),
-						entries = listOf("Google Translate (Scraper)"),
-						entryValues = listOf("google_scraper"),
-						selectedValue = engine,
-						onValueChange = { engine = it },
+						subtitle = stringResource(R.string.settings_novel_engine_google),
+						onClick = {},
 						shape = pos.shape,
 						enabled = translate,
 					)
@@ -212,7 +211,7 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 				item { pos ->
 					ListSettingsItem(
 						title = stringResource(R.string.settings_novel_source_language),
-						entries = listOf("Auto-detect") + LANGUAGE_NAMES,
+						entries = listOf(stringResource(R.string.novel_translate_auto_detect)) + LANGUAGE_NAMES,
 						entryValues = listOf("auto") + LANGUAGE_CODES,
 						selectedValue = sourceLang,
 						onValueChange = { sourceLang = it },
@@ -227,16 +226,6 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 						entryValues = LANGUAGE_CODES,
 						selectedValue = targetLang,
 						onValueChange = { targetLang = it },
-						shape = pos.shape,
-						enabled = translate,
-					)
-				}
-				item { pos ->
-					SwitchSettingsItem(
-						title = stringResource(R.string.settings_novel_auto_download),
-						subtitle = stringResource(R.string.settings_novel_auto_download_summary),
-						checked = autoDownload,
-						onCheckedChange = { autoDownload = it },
 						shape = pos.shape,
 						enabled = translate,
 					)
@@ -275,7 +264,7 @@ private fun AdvancedNovelScreen(settings: AppSettings, sourcesRepository: MangaS
 		TextInputDialog(
 			title = stringResource(R.string.settings_novel_request_delay_ms),
 			initialValue = overrides[name]?.toString().orEmpty(),
-			hint = "Empty = use the global delay",
+			hint = stringResource(R.string.settings_novel_delay_hint),
 			onConfirm = { text ->
 				val next = overrides.toMutableMap()
 				val ms = text.trim().toIntOrNull()

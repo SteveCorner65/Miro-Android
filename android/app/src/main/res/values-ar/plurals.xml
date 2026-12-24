@@ -46,7 +46,7 @@
         <item quantity="two">%1$d دقيقتان</item>
         <item quantity="few">%1$d دقائق</item>
         <item quantity="many">%1$d دقيقة</item>
-        <item quantity="other">%1$d ساعة</item>
+        <item quantity="other">%1$d دقيقة</item>
     </plurals>
     <plurals name="hours">
         <item quantity="zero">%1$d ساعة</item>
@@ -55,5 +55,141 @@
         <item quantity="few">%1$d ساعات</item>
         <item quantity="many">%1$d ساعة</item>
         <item quantity="other">%1$d ساعة</item>
+    </plurals>
+    <plurals name="manga_failed_to_fetch_new_chapters">
+        <item quantity="zero">فشل جلب فصول جديدة</item>
+        <item quantity="one">فشل جلب الفصول الجديدة لعمل واحد.</item>
+        <item quantity="two">فشل جلب الفصول الجديدة لعملَين.</item>
+        <item quantity="few">فشل جلب الفصول الجديدة لـ %1$d أعمال.</item>
+        <item quantity="many">فشل جلب الفصول الجديدة لـ %1$d عملاً.</item>
+        <item quantity="other">فشل جلب الفصول الجديدة لـ %1$d عمل.</item>
+    </plurals>
+    <plurals name="download_chapters_failed">
+        <item quantity="zero">لم يفشل تنزيل أي فصل: %2$s</item>
+        <item quantity="one">فشل تنزيل فصل واحد: %2$s</item>
+        <item quantity="two">فشل تنزيل فصلَين: %2$s</item>
+        <item quantity="few">فشل تنزيل %1$d فصول: %2$s</item>
+        <item quantity="many">فشل تنزيل %1$d فصلاً: %2$s</item>
+        <item quantity="other">فشل تنزيل %1$d فصل: %2$s</item>
+    </plurals>
+    <plurals name="stats_categories_selected">
+        <item quantity="zero">لا توجد فئات</item>
+        <item quantity="one">فئة واحدة</item>
+        <item quantity="two">فئتان</item>
+        <item quantity="few">%1$d فئات</item>
+        <item quantity="many">%1$d فئة</item>
+        <item quantity="other">%1$d فئة</item>
+    </plurals>
+    <plurals name="stats_pages">
+        <item quantity="zero">0 صفحة</item>
+        <item quantity="one">صفحة واحدة</item>
+        <item quantity="two">صفحتان</item>
+        <item quantity="few">%1$d صفحات</item>
+        <item quantity="many">%1$d صفحة</item>
+        <item quantity="other">%1$d صفحة</item>
+    </plurals>
+    <plurals name="stats_days">
+        <item quantity="zero">0 يوم</item>
+        <item quantity="one">يوم واحد</item>
+        <item quantity="two">يومان</item>
+        <item quantity="few">%1$d أيام</item>
+        <item quantity="many">%1$d يوماً</item>
+        <item quantity="other">%1$d يوم</item>
+    </plurals>
+    <plurals name="stats_range_months">
+        <item quantity="zero">آخر %1$d شهر</item>
+        <item quantity="one">آخر شهر</item>
+        <item quantity="two">آخر شهرَين</item>
+        <item quantity="few">آخر %1$d أشهر</item>
+        <item quantity="many">آخر %1$d شهراً</item>
+        <item quantity="other">آخر %1$d شهر</item>
+    </plurals>
+    <plurals name="stats_titles">
+        <item quantity="zero">0 عمل</item>
+        <item quantity="one">عمل واحد</item>
+        <item quantity="two">عملان</item>
+        <item quantity="few">%1$d أعمال</item>
+        <item quantity="many">%1$d عملاً</item>
+        <item quantity="other">%1$d عمل</item>
+    </plurals>
+    <plurals name="duplicates_remaining">
+        <item quantity="zero">لا توجد أعمال متبقية للمراجعة</item>
+        <item quantity="one">عمل واحد متبقٍ للمراجعة</item>
+        <item quantity="two">عملان متبقيان للمراجعة</item>
+        <item quantity="few">%1$d أعمال متبقية للمراجعة</item>
+        <item quantity="many">%1$d عملاً متبقياً للمراجعة</item>
+        <item quantity="other">%1$d عمل متبقٍ للمراجعة</item>
+    </plurals>
+    <plurals name="manga_updated">
+        <item quantity="zero">لم يتم تحديث أي عمل</item>
+        <item quantity="one">تم تحديث عمل واحد</item>
+        <item quantity="two">تم تحديث عملَين</item>
+        <item quantity="few">تم تحديث %1$d أعمال</item>
+        <item quantity="many">تم تحديث %1$d عملاً</item>
+        <item quantity="other">تم تحديث %1$d عمل</item>
+    </plurals>
+    <plurals name="items_per_row">
+        <item quantity="zero">%d في الصف</item>
+        <item quantity="one">عنصر واحد في الصف</item>
+        <item quantity="two">عنصران في الصف</item>
+        <item quantity="few">%d عناصر في الصف</item>
+        <item quantity="many">%d عنصراً في الصف</item>
+        <item quantity="other">%d عنصر في الصف</item>
+    </plurals>
+    <plurals name="imported_titles">
+        <item quantity="zero">لم يُستورد أي عمل</item>
+        <item quantity="one">تم استيراد عمل واحد</item>
+        <item quantity="two">تم استيراد عملَين</item>
+        <item quantity="few">تم استيراد %d أعمال</item>
+        <item quantity="many">تم استيراد %d عملاً</item>
+        <item quantity="other">تم استيراد %d عمل</item>
+    </plurals>
+    <plurals name="missing_chapters">
+        <item quantity="zero">لا توجد فصول مفقودة</item>
+        <item quantity="one">فصل واحد مفقود</item>
+        <item quantity="two">فصلان مفقودان</item>
+        <item quantity="few">%d فصول مفقودة</item>
+        <item quantity="many">%d فصلاً مفقوداً</item>
+        <item quantity="other">%d فصل مفقود</item>
+    </plurals>
+    <plurals name="delete_read_chapters_keep_summary">
+        <item quantity="zero">لا يحتفظ بأي فصل خلف موضع قراءتك</item>
+        <item quantity="one">يحتفظ بفصل واحد خلف موضع قراءتك</item>
+        <item quantity="two">يحتفظ بفصلَين خلف موضع قراءتك</item>
+        <item quantity="few">يحتفظ بـ %d فصول خلف موضع قراءتك</item>
+        <item quantity="many">يحتفظ بـ %d فصلاً خلف موضع قراءتك</item>
+        <item quantity="other">يحتفظ بـ %d فصل خلف موضع قراءتك</item>
+    </plurals>
+    <plurals name="fix_selected_sources">
+        <item quantity="zero">إصلاح %d مصدر</item>
+        <item quantity="one">إصلاح مصدر واحد</item>
+        <item quantity="two">إصلاح مصدرَين</item>
+        <item quantity="few">إصلاح %d مصادر</item>
+        <item quantity="many">إصلاح %d مصدراً</item>
+        <item quantity="other">إصلاح %d مصدر</item>
+    </plurals>
+    <plurals name="manga_count">
+        <item quantity="zero">0 عمل</item>
+        <item quantity="one">عمل واحد</item>
+        <item quantity="two">عملان</item>
+        <item quantity="few">%d أعمال</item>
+        <item quantity="many">%d عملاً</item>
+        <item quantity="other">%d عمل</item>
+    </plurals>
+    <plurals name="extension_updates_available_message">
+        <item quantity="zero">لا توجد تحديثات إضافات جاهزة</item>
+        <item quantity="one">تحديث إضافة واحد جاهز للتثبيت</item>
+        <item quantity="two">تحديثا إضافتَين جاهزان للتثبيت</item>
+        <item quantity="few">%d تحديثات إضافات جاهزة للتثبيت</item>
+        <item quantity="many">%d تحديث إضافة جاهز للتثبيت</item>
+        <item quantity="other">%d تحديث إضافة جاهز للتثبيت</item>
+    </plurals>
+    <plurals name="episodes_count">
+        <item quantity="zero">0 حلقة</item>
+        <item quantity="one">حلقة واحدة</item>
+        <item quantity="two">حلقتان</item>
+        <item quantity="few">%1$d حلقات</item>
+        <item quantity="many">%1$d حلقة</item>
+        <item quantity="other">%1$d حلقة</item>
     </plurals>
 </resources>

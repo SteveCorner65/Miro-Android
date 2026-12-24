@@ -763,7 +763,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			novelTranslator.failures.collect { reason ->
 				android.widget.Toast.makeText(
 					requireContext(),
-					"Translation failed, showing original text ($reason)",
+					getString(R.string.novel_translation_failed_toast, reason),
 					android.widget.Toast.LENGTH_LONG,
 				).show()
 			}

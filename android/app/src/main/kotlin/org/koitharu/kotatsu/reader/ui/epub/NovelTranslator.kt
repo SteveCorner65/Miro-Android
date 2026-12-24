@@ -227,9 +227,15 @@ class NovelTranslator @Inject constructor(
 			}
 			document.select("meta[name=$META_NAME]").remove()
 			document.head().appendElement("meta").attr("name", META_NAME).attr("content", target.lowercase())
+			val normalizedTarget = target.lowercase()
+			document.selectFirst("html")?.attr("lang", normalizedTarget)
+			if (isRtlLanguage(normalizedTarget)) {
+				document.body().attr("dir", "rtl")
+				document.selectFirst("html")?.attr("dir", "rtl")
+			}
 			val out = document.outerHtml()
 			remember(cached, out)
-			Outcome(out, target.lowercase())
+			Outcome(out, normalizedTarget)
 		}
 
 	private fun requestConsent(
@@ -334,6 +340,9 @@ class NovelTranslator @Inject constructor(
 				return withContext(Dispatchers.IO) { requestOnce(host, text, sl, tl) }
 			} catch (e: CancellationException) {
 				throw e
+			} catch (e: RetryableTranslateException) {
+				failure = e
+				delay(e.retryAfterMs)
 			} catch (e: Exception) {
 				failure = e
 				delay(600L * (attempt + 1) * (attempt + 1))
@@ -358,17 +367,14 @@ class NovelTranslator @Inject constructor(
 			.header("Accept", "*/*")
 			.build()
 		client.newCall(request).execute().use { response ->
-			if (!response.isSuccessful) throw IOException("Translate HTTP ${response.code}")
-			val body = response.body?.string().orEmpty()
-			val root = runCatching { JSONArray(body) }.getOrElse { throw IOException("Bad translate reply") }
-			val segments = root.optJSONArray(0) ?: throw IOException("Empty translate reply")
-			val out = StringBuilder()
-			for (i in 0 until segments.length()) {
-				val segment = segments.optJSONArray(i) ?: continue
-				if (!segment.isNull(0)) out.append(segment.optString(0))
+			if (response.code == 429 || response.code == 503) {
+				val retrySeconds = response.header("Retry-After")?.trim()?.toLongOrNull()
+				val retryMs = ((retrySeconds ?: 2L) * 1000L).coerceIn(1_000L, MAX_RETRY_AFTER_MS)
+				throw RetryableTranslateException("Translate HTTP ${response.code}", retryMs)
 			}
-			val detected = if (root.length() > 2 && !root.isNull(2)) root.optString(2) else null
-			return out.toString() to detected
+			if (!response.isSuccessful) throw IOException("Translate HTTP ${response.code}")
+			val body = response.body.string()
+			return parseTranslateResponse(body)
 		}
 	}
 
@@ -419,7 +425,9 @@ class NovelTranslator @Inject constructor(
 		}
 	}
 
-	private companion object {
+	private class RetryableTranslateException(message: String, val retryAfterMs: Long) : IOException(message)
+
+	internal companion object {
 		const val TAG = "NovelTranslator"
 		const val FAILURE_NOTICE_INTERVAL_MS = 15_000L
 		val PROVIDER = TranslationProvider.GOOGLE_WEB
@@ -429,8 +437,24 @@ class NovelTranslator @Inject constructor(
 		const val BATCH_CHARS = 3800
 		const val PARALLEL_REQUESTS = 3
 		const val ATTEMPTS = 3
+		const val MAX_RETRY_AFTER_MS = 10_000L
 		const val MAX_CACHE_BYTES = 96L * 1024 * 1024
 		const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36"
 		val SKIPPED_TAGS = setOf("script", "style", "code", "pre", "noscript", "svg")
+		private val RTL_LANGS = setOf("ar", "he", "fa", "ur")
+
+		fun isRtlLanguage(code: String): Boolean = code.substringBefore('-').lowercase() in RTL_LANGS
+
+		fun parseTranslateResponse(body: String): Pair<String, String?> {
+			val root = runCatching { JSONArray(body) }.getOrElse { throw IOException("Bad translate reply") }
+			val segments = root.optJSONArray(0) ?: throw IOException("Empty translate reply")
+			val out = StringBuilder()
+			for (i in 0 until segments.length()) {
+				val segment = segments.optJSONArray(i) ?: continue
+				if (!segment.isNull(0)) out.append(segment.optString(0))
+			}
+			val detected = if (root.length() > 2 && !root.isNull(2)) root.optString(2) else null
+			return out.toString() to detected
+		}
 	}
 }

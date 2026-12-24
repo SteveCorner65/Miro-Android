@@ -1691,8 +1691,8 @@
     <string name="ds_spotlight_open">Open details</string>
     <string name="app_name_plain" translatable="false">Miro</string>
     <string name="ds_about_version_beta">v%1$s Beta</string>
-    <string name="ds_about_blurb">Yugen is the Android app of the DeepSync project: a reader for manga, anime and light novels with a full novel reader, text-to-speech, tracker sync and a Material 3 Expressive design.</string>
-    <string name="ds_about_beta_note">Yugen is in beta (version 0.0.1). Expect rough edges, and please report anything that breaks on GitHub.</string>
+    <string name="ds_about_blurb">Miro is an Arabic-friendly Android reader for manga, manhwa, anime and light novels with translation, text-to-speech, tracker sync and a Material 3 Expressive design. Based on Yugen / DeepSync.</string>
+    <string name="ds_about_beta_note">Miro is in active development (version 0.1.7). Expect rough edges, and please report anything that breaks on GitHub.</string>
     <string name="ds_about_section_updates">Updates</string>
     <string name="ds_about_section_links">Links</string>
     <string name="ds_about_issues">Report an issue</string>
@@ -2015,4 +2015,39 @@
     <string name="translation_no_safe_regions">Text was detected, but the surrounding artwork was not suitable for safe lettering. The original page was left unchanged.</string>
     <string name="translation_page_changed">The page changed while translation was running. The result was not applied to another page.</string>
     <string name="translation_page_too_large">This page is too large to translate safely on this device.</string>
+    <string name="translation_timeout">Translation took too long and timed out. Please try again.</string>
+    <string name="settings_manga_translation_cancel">Cancel download</string>
+    <string name="settings_manga_translation_retry">Retry model download</string>
+    <string name="settings_manga_translation_checking">Checking translation model…</string>
+    <string name="settings_manga_translation_error_detail">Model error: %1$s. Tap to retry.</string>
+    <string name="settings_manga_translation_delete">Delete translation model</string>
+    <string name="settings_manga_translation_delete_summary">Remove the downloaded Arabic model to free about 30 MB of storage.</string>
+    <string name="settings_manga_translation_delete_confirm">Remove the offline English-to-Arabic translation model? You can download it again anytime.</string>
+    <string name="settings_manga_translation_deleted">Translation model removed.</string>
+    <string name="settings_independent_plugins">Independent plugins</string>
+    <string name="settings_novel_engine_google">Google Translate (public web endpoint)</string>
+    <string name="settings_novel_seconds_short">%.1f s</string>
+    <string name="settings_novel_after_errors">After %1$d errors</string>
+    <string name="settings_novel_delay_hint">Empty = use the global delay</string>
+    <string name="novel_translate_auto_detect">Auto-detect</string>
+    <string name="novel_translate_auto">Auto</string>
+    <string name="novel_translate_chapters">Translate chapters</string>
+    <string name="novel_translate_chapters_summary">Automatically translate webnovel chapters while reading</string>
+    <string name="novel_translate_to">Translate to</string>
+    <string name="novel_translate_from">Translate from</string>
+    <string name="novel_translation_failed_toast">Translation failed, showing original text (%1$s)</string>
+    <string name="translation_consent_title">Send text to a translation service?</string>
+    <string name="translation_consent_message">Chapter text will be sent to %1$s:\n  • %2$s\n\nLanguages: %3$s → %4$s\nThis chapter: about %5$d characters in %6$d passages. The same happens for every chapter you read or download translated.\n\nThe start of what would be sent:\n“%7$s”\n\nGlossary terms never leave the device. Also keep on the device:</string>
+    <string name="translation_consent_approve">Send and translate</string>
+    <string name="translation_consent_decline">Turn translation off</string>
+    <string name="translation_redact_links">Links and email addresses</string>
+    <string name="translation_redact_numbers">Long numbers (phone numbers, IDs)</string>
+    <string name="translation_privacy_title">Cloud translation privacy</string>
+    <string name="translation_privacy_approved">Approved: chapter text is sent to %1$s.</string>
+    <string name="translation_privacy_pending">Not approved yet: you will be asked before anything is sent to %1$s.</string>
+    <string name="translation_keep_on_device">Keep on the device:</string>
+    <string name="translation_privacy_revoke">Withdraw approval</string>
+    <string name="translation_glossary_title">Translation glossary</string>
+    <string name="translation_glossary_hint">One per line: original =&gt; translation. Add | name for a character name (honorifics attach to it). The same wording is used in every chapter, on every device that syncs.</string>
+    <string name="translation_glossary_honorifics">Keep honorifics (-san, -kun, -sama …) after names</string>
 </resources>

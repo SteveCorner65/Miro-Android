@@ -38,8 +38,17 @@ internal object MangaPageRenderer {
             throw PageTooLargeException()
         }
 
-        val output = source.copy(Bitmap.Config.ARGB_8888, true)
-            ?: throw IllegalStateException("Could not create a writable page image.")
+        val readableSource = if (source.config == Bitmap.Config.HARDWARE) {
+            source.copy(Bitmap.Config.ARGB_8888, false)
+                ?: throw IllegalStateException("Could not read hardware page bitmap.")
+        } else {
+            source
+        }
+        val output = readableSource.copy(Bitmap.Config.ARGB_8888, true)
+            ?: run {
+                if (readableSource !== source) readableSource.recycle()
+                throw IllegalStateException("Could not create a writable page image.")
+            }
         val canvas = Canvas(output)
         val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
@@ -51,17 +60,17 @@ internal object MangaPageRenderer {
             blocks.indices
                 .sortedBy { blocks[it].bounds.top }
                 .forEach { index ->
-                    val text = translations[index].trim()
+                    val text = normalizeDisplayText(translations[index])
                     if (text.isEmpty()) return@forEach
 
                     val sourceBounds = Rect(blocks[index].bounds)
-                    if (!sourceBounds.intersect(0, 0, source.width, source.height)) return@forEach
+                    if (!sourceBounds.intersect(0, 0, readableSource.width, readableSource.height)) return@forEach
 
-                    val patch = expand(sourceBounds, source.width, source.height)
+                    val patch = expand(sourceBounds, readableSource.width, readableSource.height)
                     if (patch.width() < MIN_PATCH_SIZE || patch.height() < MIN_PATCH_SIZE) return@forEach
                     if (processed.any { Rect.intersects(it, patch) }) return@forEach
 
-                    val background = estimateFlatBackground(source, patch) ?: return@forEach
+                    val background = estimateFlatBackground(readableSource, patch) ?: return@forEach
                     val content = RectF(patch).apply {
                         inset(patch.width() * CONTENT_INSET_X, patch.height() * CONTENT_INSET_Y)
                     }
@@ -92,8 +101,27 @@ internal object MangaPageRenderer {
         } catch (error: Throwable) {
             output.recycle()
             throw error
+        } finally {
+            if (readableSource !== source && !readableSource.isRecycled) {
+                readableSource.recycle()
+            }
         }
     }
+
+    /** Joins single line breaks from original English OCR wrapping while keeping paragraph breaks. */
+    internal fun normalizeOcrText(raw: String): String =
+        raw.trim()
+            .replace("\r\n", "\n")
+            .replace(Regex("[ \\t]*\\n{2,}[ \\t]*"), "\n\n")
+            .replace(Regex("(?<!\\n)\\n(?!\\n)"), " ")
+            .replace(Regex("[ \\t]{2,}"), " ")
+            .trim()
+
+    internal fun normalizeDisplayText(raw: String): String =
+        raw.trim()
+            .replace("\r\n", "\n")
+            .replace(Regex("[ \\t]+"), " ")
+            .trim()
 
     private fun expand(bounds: Rect, imageWidth: Int, imageHeight: Int): Rect {
         val padX = max(MIN_PADDING, (bounds.width() * HORIZONTAL_PADDING).toInt())
@@ -108,31 +136,48 @@ internal object MangaPageRenderer {
 
     /**
      * Estimates the background from a thin ring outside the replacement area.
-     * A high-variance ring is rejected: it usually means artwork or a bubble border is nearby.
+     * In-bounds edges are sampled so captions close to the page border can still be translated,
+     * while high-variance rings (artwork or bubble strokes) are rejected.
      */
     private fun estimateFlatBackground(bitmap: Bitmap, patch: Rect): Int? {
         val ring = 3
-        val left = patch.left - ring
-        val top = patch.top - ring
-        val right = patch.right + ring
-        val bottom = patch.bottom + ring
-        if (left < 0 || top < 0 || right >= bitmap.width || bottom >= bitmap.height) return null
+        val left = (patch.left - ring).coerceAtLeast(0)
+        val top = (patch.top - ring).coerceAtLeast(0)
+        val right = (patch.right + ring).coerceAtMost(bitmap.width - 1)
+        val bottom = (patch.bottom + ring).coerceAtMost(bitmap.height - 1)
+        if (right <= left || bottom <= top) return null
 
         val samples = ArrayList<Int>()
-        val stepX = max(1, patch.width() / 28)
-        val stepY = max(1, patch.height() / 28)
+        val stepX = max(1, (right - left) / 28)
+        val stepY = max(1, (bottom - top) / 28)
 
-        var x = left
-        while (x <= right) {
-            samples += bitmap.getPixel(x, top)
-            samples += bitmap.getPixel(x, bottom)
-            x += stepX
+        if (patch.top - ring >= 0) {
+            var x = left
+            while (x <= right) {
+                samples += bitmap.getPixel(x, top)
+                x += stepX
+            }
         }
-        var y = top
-        while (y <= bottom) {
-            samples += bitmap.getPixel(left, y)
-            samples += bitmap.getPixel(right, y)
-            y += stepY
+        if (patch.bottom + ring < bitmap.height) {
+            var x = left
+            while (x <= right) {
+                samples += bitmap.getPixel(x, bottom)
+                x += stepX
+            }
+        }
+        if (patch.left - ring >= 0) {
+            var y = top
+            while (y <= bottom) {
+                samples += bitmap.getPixel(left, y)
+                y += stepY
+            }
+        }
+        if (patch.right + ring < bitmap.width) {
+            var y = top
+            while (y <= bottom) {
+                samples += bitmap.getPixel(right, y)
+                y += stepY
+            }
         }
         if (samples.size < 8) return null
 
@@ -156,6 +201,7 @@ internal object MangaPageRenderer {
 
     private fun createFittingLayout(text: String, bounds: RectF, background: Int): StaticLayout? {
         val width = bounds.width().toInt().coerceAtLeast(1)
+        val maxHeight = bounds.height().toInt().coerceAtLeast(1)
         val maxSize = minOf(bounds.height() * MAX_FONT_HEIGHT, bounds.width() * MAX_FONT_WIDTH)
         val minSize = max(MIN_FONT_SIZE, maxSize * MIN_FONT_SCALE)
         var size = maxSize
@@ -173,12 +219,13 @@ internal object MangaPageRenderer {
             val layout = StaticLayout.Builder
                 .obtain(text, 0, text.length, paint, width)
                 .setAlignment(Layout.Alignment.ALIGN_CENTER)
-                .setTextDirection(TextDirectionHeuristics.RTL)
+                .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL)
                 .setIncludePad(false)
+                .setLineSpacing(0f, LINE_SPACING_MULT)
                 .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
                 .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
                 .build()
-            if (layout.height <= bounds.height().toInt() && layout.lineCount <= MAX_LINES) {
+            if (layout.height <= maxHeight && layout.lineCount <= MAX_LINES) {
                 return layout
             }
             size -= FONT_STEP
@@ -190,16 +237,17 @@ internal object MangaPageRenderer {
     private const val MIN_PADDING = 4
     private const val HORIZONTAL_PADDING = 0.10f
     private const val VERTICAL_PADDING = 0.18f
-    private const val CONTENT_INSET_X = 0.06f
-    private const val CONTENT_INSET_Y = 0.05f
-    private const val CORNER_RADIUS_FACTOR = 0.12f
-    private const val MAX_BACKGROUND_DEVIATION = 22.0
+    private const val CONTENT_INSET_X = 0.05f
+    private const val CONTENT_INSET_Y = 0.04f
+    private const val CORNER_RADIUS_FACTOR = 0.14f
+    private const val MAX_BACKGROUND_DEVIATION = 28.0
     private const val MAX_FONT_HEIGHT = 0.78f
-    private const val MAX_FONT_WIDTH = 0.18f
-    private const val MIN_FONT_SCALE = 0.48f
+    private const val MAX_FONT_WIDTH = 0.22f
+    private const val MIN_FONT_SCALE = 0.42f
     private const val MIN_FONT_SIZE = 8f
     private const val FONT_STEP = 1f
-    private const val MAX_LINES = 5
+    private const val MAX_LINES = 8
+    private const val LINE_SPACING_MULT = 1.05f
     private const val LIGHT_BACKGROUND_THRESHOLD = 0.48f
 }
 

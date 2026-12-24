@@ -6,7 +6,7 @@ name: Android preview build
 on:
   workflow_dispatch:
   push:
-    branches: [desktop]
+    branches: [main, dev/miro-completion]
     paths: ['android/**', '.github/workflows/android-preview.yml']
 
 permissions:

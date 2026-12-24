@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cloudstream_plugins">إضافات Cloudstream</string>
+    <string name="cloudstream_plugins_summary">تثبيت إضافات Cloudstream (.cs3) كمصادر أنمي وبث</string>
+    <string name="cloudstream_installed">الإضافات المثبّتة</string>
+    <string name="cloudstream_none_installed">لم يتم تثبيت أي إضافات Cloudstream بعد. أضف مستودعاً أدناه أو ثبّت ملف .cs3.</string>
+    <string name="cloudstream_add_sources">إضافة إضافات</string>
+    <string name="cloudstream_add_repository">إضافة مستودع</string>
+    <string name="cloudstream_add_repository_summary">رابط مستودع أو رابط cloudstreamrepo:// أو رمز قصير</string>
+    <string name="cloudstream_install_url">التثبيت من رابط</string>
+    <string name="cloudstream_install_url_summary">رابط مباشر لملف .cs3</string>
+    <string name="cloudstream_install_file">التثبيت من ملف</string>
+    <string name="cloudstream_install_file_summary">اختر ملف .cs3 من هذا الجهاز</string>
+    <string name="cloudstream_reload">إعادة تحميل الإضافات</string>
+    <string name="cloudstream_reload_summary">حاول مجدداً، مثلاً بعد فشل تحميل إضافة</string>
+    <string name="cloudstream_repositories">المستودعات</string>
+    <string name="cloudstream_available">الإضافات المتاحة</string>
+    <string name="cloudstream_repo_failed">تعذّرت قراءة %1$s: %2$s</string>
+    <string name="cloudstream_no_available">لا توجد إضافات جديدة للتثبيت من مستودعاتك.</string>
+    <string name="cloudstream_url_hint">https://…</string>
+    <string name="cloudstream_installing">جارٍ تثبيت %1$s…</string>
+    <string name="cloudstream_installed_toast">تم تثبيت %1$s</string>
+    <string name="cloudstream_failed_toast">فشل: %1$s</string>
+    <string name="cloudstream_remove_plugin_title">إزالة %1$s؟</string>
+    <string name="cloudstream_remove_repo_title">إزالة هذا المستودع؟</string>
+    <string name="cloudstream_repo_down">مُعلَّم كمتوقف</string>
+    <string name="cloudstream_update_to">التحديث إلى v%1$d</string>
+    <string name="cloudstream_search">البحث في الإضافات</string>
+    <string name="cloudstream_no_matches">لا توجد إضافات مطابقة لبحثك.</string>
+    <string name="ds_home_per_mode_managed">تعديل الصفحة الرئيسية لوضع %1$s. يتم ضبط ما إذا كان لكل وضع صفحته الخاصة من خيار تجاوز الإعدادات العامة.</string>
+    <string name="reader_bars_customize">تخصيص أشرطة القارئ</string>
+    <string name="ds_mode_overrides_desc">السماح لكل من المانغا والروايات والبث بالاحتفاظ بإعداداتها الخاصة</string>
+    <string name="extension_stores_tab_stores">المتاجر</string>
+    <string name="extension_stores_tab_cloudstream">Cloudstream</string>
+    <string name="cloudstream_domain_title">إعدادات %1$s</string>
+    <string name="cloudstream_domain_summary">استبدال عنوان موقع المزوّد عندما يكون نطاقه الافتراضي محجوباً أو تغيّر. اترك الحقل فارغاً لاستخدام عنوان الإضافة الأصلي.</string>
+    <string name="cloudstream_domain_none">لم يتم تحميل هذه الإضافة، لذلك لا يوجد مزوّدون لإعدادهم.</string>
+    <string name="cloudstream_domain_invalid">أدخل عنواناً كاملاً يبدأ بـ https://</string>
+    <string name="cloudstream_domain_saved">تم حفظ عناوين المزوّدين</string>
+    <string name="engine_all">جميع المحركات</string>
+    <string name="engine_aniyomi">Aniyomi</string>
+    <string name="engine_cloudstream">Cloudstream</string>
+</resources>

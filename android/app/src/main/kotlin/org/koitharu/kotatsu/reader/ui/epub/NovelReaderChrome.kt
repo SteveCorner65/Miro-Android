@@ -1228,12 +1228,16 @@ private fun ExtraPage(
 	onOpenExcluded: () -> Unit,
 ) {
 	observeSettingsRevision()
-	ToggleRow("Translate chapters", settings.isNovelTranslationEnabled, "Auto-localize translated webnovel prose") {
+	ToggleRow(
+		stringResource(R.string.novel_translate_chapters),
+		settings.isNovelTranslationEnabled,
+		stringResource(R.string.novel_translate_chapters_summary),
+	) {
 		settings.isNovelTranslationEnabled = it; refresh()
 	}
 	if (settings.isNovelTranslationEnabled) {
 		SheetCard {
-			Section("Translate to", NovelTranslationLanguages.nameOf(settings.novelTranslationTarget)) {
+			Section(stringResource(R.string.novel_translate_to), NovelTranslationLanguages.nameOf(settings.novelTranslationTarget)) {
 				ChipFlow(
 					options = NovelTranslationLanguages.all,
 					selected = settings.novelTranslationTarget,
@@ -1241,15 +1245,15 @@ private fun ExtraPage(
 			}
 		}
 		SheetCard {
-			Section("Translate from", NovelTranslationLanguages.nameOf(settings.novelTranslationSource)) {
+			Section(stringResource(R.string.novel_translate_from), NovelTranslationLanguages.nameOf(settings.novelTranslationSource)) {
 				ChipFlow(
-					options = listOf(NovelTranslationLanguages.AUTO to "Auto") + NovelTranslationLanguages.all,
+					options = listOf(NovelTranslationLanguages.AUTO to stringResource(R.string.novel_translate_auto)) + NovelTranslationLanguages.all,
 					selected = settings.novelTranslationSource,
 				) { settings.novelTranslationSource = it; refresh() }
 			}
 		}
-		ActionRow("Translation glossary", R.drawable.ic_edit) { onDismiss(); state.onGlossaryClick() }
-		ActionRow("Cloud translation privacy", R.drawable.ic_info_outline) { onDismiss(); state.onTranslationPrivacyClick() }
+		ActionRow(stringResource(R.string.translation_glossary_title), R.drawable.ic_edit) { onDismiss(); state.onGlossaryClick() }
+		ActionRow(stringResource(R.string.translation_privacy_title), R.drawable.ic_info_outline) { onDismiss(); state.onTranslationPrivacyClick() }
 	}
 	ToggleRow(
 		stringResource(R.string.novel_smart_exclude),

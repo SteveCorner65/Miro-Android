@@ -13,17 +13,21 @@ import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
 import com.google.mlkit.nl.translate.TranslateRemoteModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.Closeable
+import kotlinx.coroutines.withTimeout
 import org.koitharu.kotatsu.reader.ui.epub.translate.GlossaryStore
 import org.koitharu.kotatsu.reader.ui.epub.translate.TextShield
 import org.koitharu.kotatsu.reader.ui.epub.translate.TranslationPrivacy
+import java.io.Closeable
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -37,6 +41,15 @@ import kotlin.coroutines.resumeWithException
 class LocalMangaTranslationEngine @Inject constructor(
     private val glossaryStore: GlossaryStore,
 ) : Closeable {
+
+    sealed interface TranslationModelState {
+        data object Unknown : TranslationModelState
+        data object Checking : TranslationModelState
+        data object Missing : TranslationModelState
+        data object Downloading : TranslationModelState
+        data object Ready : TranslationModelState
+        data class Error(val detail: String?) : TranslationModelState
+    }
 
     data class RecognizedBlock(
         val text: String,
@@ -63,6 +76,8 @@ class LocalMangaTranslationEngine @Inject constructor(
         )
     }
     private val translator: Translator get() = translatorDelegate.value
+    private val _modelState = MutableStateFlow<TranslationModelState>(TranslationModelState.Unknown)
+    val modelState: StateFlow<TranslationModelState> = _modelState.asStateFlow()
 
     suspend fun isTranslationModelDownloaded(): Boolean = try {
         withTimeout(MODEL_STATUS_TIMEOUT_MS) {
@@ -72,11 +87,29 @@ class LocalMangaTranslationEngine @Inject constructor(
         throw TranslationOperationTimeoutException("Checking the translation model timed out.")
     }
 
+    suspend fun refreshModelStatus(): Boolean {
+        _modelState.value = TranslationModelState.Checking
+        return try {
+            val ready = isTranslationModelDownloaded()
+            _modelState.value = if (ready) TranslationModelState.Ready else TranslationModelState.Missing
+            ready
+        } catch (cancelled: CancellationException) {
+            if (_modelState.value == TranslationModelState.Checking) {
+                _modelState.value = TranslationModelState.Unknown
+            }
+            throw cancelled
+        } catch (error: Exception) {
+            _modelState.value = TranslationModelState.Error(error.localizedMessage ?: error.javaClass.simpleName)
+            false
+        }
+    }
+
     /**
      * The user explicitly starts this download, so Wi-Fi is recommended but not mandatory.
      * A timeout prevents the settings UI from remaining in a permanent busy state.
      */
     suspend fun downloadTranslationModel() {
+        _modelState.value = TranslationModelState.Downloading
         try {
             withTimeout(MODEL_DOWNLOAD_TIMEOUT_MS) {
                 translatorMutex.withLock {
@@ -85,21 +118,54 @@ class LocalMangaTranslationEngine @Inject constructor(
                     check(isTranslationModelDownloaded()) {
                         "The Arabic translation model was not found after download completed."
                     }
+                    _modelState.value = TranslationModelState.Ready
                 }
             }
-        } catch (_: TimeoutCancellationException) {
-            throw TranslationDownloadTimeoutException()
+        } catch (cancelled: CancellationException) {
+            _modelState.value = TranslationModelState.Missing
+            throw if (cancelled is TimeoutCancellationException) TranslationDownloadTimeoutException() else cancelled
+        } catch (error: Exception) {
+            _modelState.value = TranslationModelState.Error(error.localizedMessage ?: error.javaClass.simpleName)
+            throw error
         }
     }
 
-    /** Recognizes whole text blocks so translation retains more sentence context than line-by-line OCR. */
+    /** Removes the downloaded Arabic ML Kit model so users can free space or retry a clean install. */
+    suspend fun deleteTranslationModel() {
+        _modelState.value = TranslationModelState.Checking
+        try {
+            withTimeout(MODEL_STATUS_TIMEOUT_MS) {
+                translatorMutex.withLock {
+                    modelManager.deleteDownloadedModel(arabicModel).awaitResult()
+                    val stillPresent = modelManager.isModelDownloaded(arabicModel).awaitResult()
+                    _modelState.value = if (stillPresent) {
+                        TranslationModelState.Error("The Arabic model could not be removed.")
+                    } else {
+                        TranslationModelState.Missing
+                    }
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            _modelState.value = TranslationModelState.Unknown
+            throw if (cancelled is TimeoutCancellationException) {
+                TranslationOperationTimeoutException("Deleting the translation model timed out.")
+            } else {
+                cancelled
+            }
+        } catch (error: Exception) {
+            _modelState.value = TranslationModelState.Error(error.localizedMessage ?: error.javaClass.simpleName)
+            throw error
+        }
+    }
+
+    /** Recognizes whole text blocks and normalizes line wrapping so translation retains sentence context. */
     suspend fun recognize(bitmap: Bitmap): List<RecognizedBlock> = try {
         withTimeout(OCR_TIMEOUT_MS) {
             require(!bitmap.isRecycled) { "The page bitmap has already been recycled." }
             val result = recognizer.process(InputImage.fromBitmap(bitmap, 0)).awaitResult()
             result.textBlocks.mapNotNull { block ->
                 val bounds = block.boundingBox ?: return@mapNotNull null
-                val value = block.text.trim()
+                val value = MangaPageRenderer.normalizeOcrText(block.text)
                 if (value.isEmpty() || value.none(Char::isLetter)) {
                     null
                 } else {
@@ -113,18 +179,18 @@ class LocalMangaTranslationEngine @Inject constructor(
 
     /** Translates one OCR block at a time, preserving the matching visual region. */
     suspend fun translate(blocks: List<String>): List<String> = translatorMutex.withLock {
-        blocks.map { block ->
-            if (block.isBlank()) {
-                ""
-            } else {
-                try {
-                    withTimeout(TRANSLATION_TIMEOUT_MS) {
-                        translator.translate(block.trim()).awaitResult()
-                    }
-                } catch (_: TimeoutCancellationException) {
-                    throw TranslationOperationTimeoutException("Text translation timed out.")
-                }
+        blocks.map { block -> translateSingleLocked(block) }
+    }
+
+    private suspend fun translateSingleLocked(block: String): String {
+        val trimmed = block.trim()
+        if (trimmed.isEmpty()) return ""
+        return try {
+            withTimeout(TRANSLATION_TIMEOUT_MS) {
+                translator.translate(trimmed).awaitResult()
             }
+        } catch (_: TimeoutCancellationException) {
+            throw TranslationOperationTimeoutException("Text translation timed out.")
         }
     }
 
@@ -142,10 +208,12 @@ class LocalMangaTranslationEngine @Inject constructor(
             glossary = seriesId?.let(glossaryStore::get),
             privacy = TranslationPrivacy(),
         )
-        val protectedBlocks = blocks.map { shield.protect(it.text) }
-        val translated = translate(protectedBlocks.map { it.text })
-        val restored = translated.mapIndexed { index, text ->
-            shield.restore(text, protectedBlocks[index])
+        val restored = translatorMutex.withLock {
+            blocks.map { block ->
+                val protected = shield.protect(block.text)
+                val translated = translateSingleLocked(protected.text)
+                shield.restoreOrNull(translated, protected) ?: translateSingleLocked(block.text)
+            }
         }
         val rendered = withContext(Dispatchers.Default) {
             MangaPageRenderer.render(bitmap, blocks, restored)

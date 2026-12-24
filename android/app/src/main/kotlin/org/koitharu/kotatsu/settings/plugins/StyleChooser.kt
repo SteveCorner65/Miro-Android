@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -234,7 +235,7 @@ internal fun ComponentPicker(settings: AppSettings, apply: () -> Unit) {
 	}
 	Column(Modifier.padding(vertical = 16.dp)) {
 		val cs = MaterialTheme.colorScheme
-		SettingsGroup(title = "Independent plugins") {
+		SettingsGroup(title = stringResource(R.string.settings_independent_plugins)) {
 			listOf(Triple("font", "Font", R.drawable.ic_ap_language),
 				Triple("icons", "Dock icons", R.drawable.ic_grid),
 				Triple("motion", "List animation", R.drawable.ic_play_circle)).forEach { (key, label, symbol) ->

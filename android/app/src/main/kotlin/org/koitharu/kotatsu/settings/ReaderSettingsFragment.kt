@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
@@ -31,8 +32,10 @@ import org.koitharu.kotatsu.core.prefs.ReaderBackground
 import org.koitharu.kotatsu.core.prefs.ReaderMode
 import org.koitharu.kotatsu.core.ui.util.ActivityRecreationHandle
 import org.koitharu.kotatsu.reader.translation.LocalMangaTranslationEngine
+import org.koitharu.kotatsu.reader.translation.LocalMangaTranslationEngine.TranslationModelState
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.parsers.util.names
 import org.koitharu.kotatsu.settings.reader.ReaderBarSettingsFragment
@@ -101,19 +104,11 @@ private fun ReaderScreen(
 	val ctx = LocalContext.current
 	val colors = CategoryPalette.forKey("reader")
 	val translationScope = rememberCoroutineScope()
-	var translationModelReady by remember { mutableStateOf(false) }
-	var translationModelBusy by remember { mutableStateOf(false) }
-	var translationModelError by remember { mutableStateOf(false) }
+	val modelState by translationEngine.modelState.collectAsState()
+	var modelJob by remember { mutableStateOf<Job?>(null) }
+	var showDeleteModelDialog by remember { mutableStateOf(false) }
 	LaunchedEffect(translationEngine) {
-		try {
-			translationModelReady = translationEngine.isTranslationModelDownloaded()
-			translationModelError = false
-		} catch (cancelled: CancellationException) {
-			throw cancelled
-		} catch (_: Exception) {
-			translationModelReady = false
-			translationModelError = true
-		}
+		translationEngine.refreshModelStatus()
 	}
 
 	// Enum-backed entry/value arrays
@@ -549,45 +544,111 @@ private fun ReaderScreen(
 
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
+			val state = modelState
+			val isReady = state == TranslationModelState.Ready
+			val isDownloading = state == TranslationModelState.Downloading
+			val isChecking = state == TranslationModelState.Checking
+			val errorDetail = (state as? TranslationModelState.Error)?.detail
 			SettingsGroup(title = stringResource(R.string.settings_group_manga_translation)) {
 				item { pos ->
 					ActionSettingsItem(
 						title = stringResource(
-							if (translationModelReady) R.string.settings_manga_translation_model
-							else if (translationModelBusy) R.string.settings_manga_translation_model_downloading
-							else R.string.settings_manga_translation_download,
-						),
-						subtitle = stringResource(
 							when {
-								translationModelError -> R.string.settings_manga_translation_download_error
-								translationModelReady -> R.string.settings_manga_translation_model_ready
-								translationModelBusy -> R.string.settings_manga_translation_model_downloading
-								else -> R.string.settings_manga_translation_download_wifi
+								isReady -> R.string.settings_manga_translation_model
+								isDownloading -> R.string.settings_manga_translation_cancel
+								isChecking -> R.string.settings_manga_translation_checking
+								errorDetail != null || state is TranslationModelState.Error -> R.string.settings_manga_translation_retry
+								else -> R.string.settings_manga_translation_download
 							},
 						),
+						subtitle = when {
+							state is TranslationModelState.Error && !errorDetail.isNullOrBlank() ->
+								stringResource(R.string.settings_manga_translation_error_detail, errorDetail)
+							state is TranslationModelState.Error ->
+								stringResource(R.string.settings_manga_translation_download_error)
+							isReady -> stringResource(R.string.settings_manga_translation_model_ready)
+							isDownloading -> stringResource(R.string.settings_manga_translation_model_downloading)
+							isChecking -> stringResource(R.string.settings_manga_translation_checking)
+							else -> stringResource(R.string.settings_manga_translation_download_wifi)
+						},
 						onClick = {
-							if (!translationModelReady && !translationModelBusy) {
-								translationScope.launch {
-									translationModelBusy = true
-									translationModelError = false
-									try {
-										translationEngine.downloadTranslationModel()
-										translationModelReady = translationEngine.isTranslationModelDownloaded()
-										translationModelError = !translationModelReady
-									} catch (cancelled: CancellationException) {
-										throw cancelled
-									} catch (_: Exception) {
-										translationModelError = true
-									} finally {
-										translationModelBusy = false
+							when {
+								isDownloading -> {
+									modelJob?.cancel()
+									modelJob = null
+								}
+								isReady -> {
+									modelJob = translationScope.launch {
+										translationEngine.refreshModelStatus()
+									}
+								}
+								!isChecking -> {
+									modelJob = translationScope.launch {
+										try {
+											translationEngine.downloadTranslationModel()
+											android.widget.Toast.makeText(
+												ctx,
+												R.string.settings_manga_translation_download_done,
+												android.widget.Toast.LENGTH_SHORT,
+											).show()
+										} catch (cancelled: CancellationException) {
+											throw cancelled
+										} catch (_: Exception) {
+											// Error state with detail is already published via modelState.
+										}
 									}
 								}
 							}
 						},
-						enabled = !translationModelReady && !translationModelBusy,
+						enabled = !isChecking,
 						shape = pos.shape,
 					)
 				}
+				if (isReady) {
+					item { pos ->
+						ActionSettingsItem(
+							title = stringResource(R.string.settings_manga_translation_delete),
+							subtitle = stringResource(R.string.settings_manga_translation_delete_summary),
+							onClick = { showDeleteModelDialog = true },
+							shape = pos.shape,
+						)
+					}
+				}
+			}
+			if (showDeleteModelDialog) {
+				androidx.compose.material3.AlertDialog(
+					onDismissRequest = { showDeleteModelDialog = false },
+					title = { androidx.compose.material3.Text(stringResource(R.string.settings_manga_translation_delete)) },
+					text = { androidx.compose.material3.Text(stringResource(R.string.settings_manga_translation_delete_confirm)) },
+					confirmButton = {
+						androidx.compose.material3.TextButton(
+							onClick = {
+								showDeleteModelDialog = false
+								modelJob = translationScope.launch {
+									try {
+										translationEngine.deleteTranslationModel()
+										android.widget.Toast.makeText(
+											ctx,
+											R.string.settings_manga_translation_deleted,
+											android.widget.Toast.LENGTH_SHORT,
+										).show()
+									} catch (cancelled: CancellationException) {
+										throw cancelled
+									} catch (_: Exception) {
+										// Error state is already published via modelState.
+									}
+								}
+							},
+						) {
+							androidx.compose.material3.Text(stringResource(R.string.remove))
+						}
+					},
+					dismissButton = {
+						androidx.compose.material3.TextButton(onClick = { showDeleteModelDialog = false }) {
+							androidx.compose.material3.Text(stringResource(android.R.string.cancel))
+						}
+					},
+				)
 			}
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }

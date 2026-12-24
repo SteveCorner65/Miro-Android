@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/miro_foreground"
-    android:gravity="center"
-    android:filter="true" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Clean monochrome 'M' monogram inside the adaptive icon safe zone (66dp diameter).
+         Avoids using the opaque square bitmap which renders as a solid block on Android 13+ themed icons. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M31,73L31,37C31,34.8 32.8,33 35,33L40.4,33C41.8,33 43.1,33.7 43.8,34.9L54,52.2L64.2,34.9C64.9,33.7 66.2,33 67.6,33L73,33C75.2,33 77,34.8 77,37L77,73C77,74.7 75.7,76 74,76L69.5,76C67.8,76 66.5,74.7 66.5,73L66.5,49.8L57.5,64.8C56,67.3 52,67.3 50.5,64.8L41.5,49.8L41.5,73C41.5,74.7 40.2,76 38.5,76L34,76C32.3,76 31,74.7 31,73Z" />
+</vector>

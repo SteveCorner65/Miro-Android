@@ -1101,7 +1101,11 @@ class ReaderActivity :
 				if (!translationEngine.isTranslationModelDownloaded()) {
 					progress.dismiss()
 					Snackbar.make(viewBinding.container, R.string.translation_model_required, Snackbar.LENGTH_LONG)
-						.setAnchorView(viewBinding.toolbarDocked).show()
+						.setAnchorView(viewBinding.toolbarDocked)
+						.setAction(R.string.settings) {
+							router.openReaderSettings()
+						}
+						.show()
 					return@launch
 				}
 
@@ -1167,6 +1171,10 @@ class ReaderActivity :
 			} catch (_: org.koitharu.kotatsu.core.image.ImageTooLargeException) {
 				progress.dismiss()
 				Snackbar.make(viewBinding.container, R.string.translation_page_too_large, Snackbar.LENGTH_LONG)
+					.setAnchorView(viewBinding.toolbarDocked).show()
+			} catch (_: org.koitharu.kotatsu.reader.translation.TranslationOperationTimeoutException) {
+				progress.dismiss()
+				Snackbar.make(viewBinding.container, R.string.translation_timeout, Snackbar.LENGTH_LONG)
 					.setAnchorView(viewBinding.toolbarDocked).show()
 			} catch (_: Exception) {
 				progress.dismiss()

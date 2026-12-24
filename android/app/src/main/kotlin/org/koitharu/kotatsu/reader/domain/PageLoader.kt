@@ -161,6 +161,7 @@ class PageLoader @Inject constructor(
 						it,
 						MimeTypes.getMimeTypeFromExtension(entry.name),
 						MangaTranslationLimits.MAX_PAGE_PIXELS,
+						MangaTranslationLimits.MAX_COMPRESSED_IMAGE_BYTES,
 					)
 				}
 			}
@@ -175,6 +176,7 @@ class PageLoader @Inject constructor(
 						it,
 						MimeTypes.getMimeTypeFromExtension(file.name),
 						MangaTranslationLimits.MAX_PAGE_PIXELS,
+						MangaTranslationLimits.MAX_COMPRESSED_IMAGE_BYTES,
 					)
 				}
 			}
@@ -189,6 +191,7 @@ class PageLoader @Inject constructor(
 						it,
 						MimeTypes.getMimeTypeFromExtension(uri.lastPathSegment.orEmpty()),
 						MangaTranslationLimits.MAX_PAGE_PIXELS,
+						MangaTranslationLimits.MAX_COMPRESSED_IMAGE_BYTES,
 					)
 				} ?: throw IOException("Cannot open the cached page image.")
 			}
