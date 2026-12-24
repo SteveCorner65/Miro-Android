@@ -52,6 +52,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
     var readingLayout = prefs.getString("layout", "auto") ?: "auto"
     private var job: Job? = null
     private var listening = false
+    private var glossarySignature = ""
     private val layers = mutableListOf<Pair<SubsamplingScaleImageView, Drawable>>()
 
     fun clear() {
@@ -85,6 +86,8 @@ internal class PageAssistance(private val activity: ReaderActivity) {
         translating = translate
         active = true
         status = "Reading text…"
+        val seriesGlossary = if (translate) activity.pageTranslationGlossary() else null
+        glossarySignature = if (translate) activity.pageTranslationGlossarySignature() else ""
         job = activity.lifecycleScope.launch {
             try {
                 val vision = ReaderVision.load(activity, translate)
@@ -184,7 +187,11 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                                                 suspend fun onDevice(): List<Bubble> =
                                                     recognizePanel(image, reader ?: extraReader, null, true, sx, sy, slice, top, step)
                                                 suspend fun fromModel(): List<Bubble> =
-                                                    checkNotNull(vision).read(image, source, if (translate) target else null, if (webScroll) "webtoon" else readingLayout)
+                                                    checkNotNull(vision).read(
+                                                        image, source, if (translate) target else null,
+                                                        if (webScroll) "webtoon" else readingLayout,
+                                                        seriesGlossary,
+                                                    )
                                                         .mapNotNull { (rect, text) ->
                                                             val cy = slice.top + rect.centerY() * sy
                                                             if (cy < top || cy >= top + step) return@mapNotNull null
@@ -429,7 +436,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 
     private suspend fun savePageBand(view: SubsamplingScaleImageView, band: Band, source: String, target: String, bubbles: List<Bubble>) = withContext(Dispatchers.IO) {
         val uri = images[view]?.uri?.toString().orEmpty()
-        val key = "miro-vision-v2|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
+        val key = "miro-vision-v3|$glossarySignature|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
         val name = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         val folder = java.io.File(activity.cacheDir, "reader-lettering").apply { mkdirs() }
         val file = java.io.File(folder, "$name.json")
@@ -443,7 +450,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 
     private suspend fun loadPageBand(view: SubsamplingScaleImageView, band: Band, source: String, target: String): List<Bubble>? = withContext(Dispatchers.IO) {
         val uri = images[view]?.uri?.toString().orEmpty()
-        val key = "miro-vision-v2|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
+        val key = "miro-vision-v3|$glossarySignature|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
         val name = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         val file = java.io.File(java.io.File(activity.cacheDir, "reader-lettering"), "$name.json")
         if (!file.isFile) return@withContext null
