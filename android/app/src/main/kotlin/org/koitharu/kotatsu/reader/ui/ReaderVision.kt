@@ -93,7 +93,7 @@ internal class ReaderVision private constructor(private val config: JSONObject) 
             "Translate every passage into language code $target. $targetStyle"
         }
         val glossaryRules = if (target != null && glossary != null && glossary.entries.isNotEmpty()) {
-            glossary.entries.take(80).joinToString("\\n") { entry ->
+            glossary.entries.take(80).joinToString("\n") { entry ->
                 "- ${entry.source.take(80)} => ${entry.target.take(100)} [${entry.kind}]"
             }
         } else ""
