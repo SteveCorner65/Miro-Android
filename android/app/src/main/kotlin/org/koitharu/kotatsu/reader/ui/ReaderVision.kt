@@ -29,6 +29,7 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.parsers.util.await
 import org.koitharu.kotatsu.settings.compose.SettingsItem
 import org.koitharu.kotatsu.sync.backend.SecretStore
+import org.koitharu.kotatsu.reader.ui.epub.translate.SeriesGlossary
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
 
@@ -61,7 +62,13 @@ internal class ReaderVision private constructor(private val config: JSONObject) 
         }
     }
 
-    suspend fun read(image: Bitmap, source: String, target: String?, order: String): List<Pair<RectF, String>> = withContext(Dispatchers.IO) {
+    suspend fun read(
+        image: Bitmap,
+        source: String,
+        target: String?,
+        order: String,
+        glossary: SeriesGlossary? = null,
+    ): List<Pair<RectF, String>> = withContext(Dispatchers.IO) {
         val gemini = config.getBoolean("gemini")
         val model = config.getString("model").trim().removePrefix("models/")
         val task = if (target == null) {
@@ -85,10 +92,27 @@ internal class ReaderVision private constructor(private val config: JSONObject) 
             }
             "Translate every passage into language code $target. $targetStyle"
         }
+        val glossaryRules = if (target != null && glossary != null && glossary.entries.isNotEmpty()) {
+            glossary.entries.take(80).joinToString("\\n") { entry ->
+                "- ${entry.source.take(80)} => ${entry.target.take(100)} [${entry.kind}]"
+            }
+        } else ""
+        val honorificRule = if (glossary?.retainHonorifics == true) {
+            " Preserve Japanese and Korean honorific suffixes when they are meaningful; do not silently remove them."
+        } else ""
+        val glossaryPrompt = if (glossaryRules.isNotBlank()) {
+            """
+            SERIES GLOSSARY — these mappings are authoritative and must be applied consistently:
+            $glossaryRules
+            Do not translate glossary source names or terms differently. If a glossary entry is a character name,
+            preserve its exact target spelling. $honorificRule
+            """.trimIndent()
+        } else ""
         val prompt = """
             Read the WHOLE comic image first, then understand the scene before translating any text.
             Reading order: $order. Source language code: $source.
             $task
+            $glossaryPrompt
             Use visual context to identify who is speaking, who is being addressed, and whether a line is a
             question, reply, thought, narration, shout, joke, threat or sound. Interpret idioms and short replies
             in context; do not translate them literally when that changes their meaning.
