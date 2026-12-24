@@ -52,6 +52,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
     var readingLayout = prefs.getString("layout", "auto") ?: "auto"
     private var job: Job? = null
     private var listening = false
+    private var glossarySignature = ""
     private val layers = mutableListOf<Pair<SubsamplingScaleImageView, Drawable>>()
 
     fun clear() {
@@ -85,6 +86,8 @@ internal class PageAssistance(private val activity: ReaderActivity) {
         translating = translate
         active = true
         status = "Reading text…"
+        val seriesGlossary = if (translate) activity.pageTranslationGlossary() else null
+        glossarySignature = if (translate) activity.pageTranslationGlossarySignature() else ""
         job = activity.lifecycleScope.launch {
             try {
                 val vision = ReaderVision.load(activity, translate)
@@ -184,7 +187,17 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                                                 suspend fun onDevice(): List<Bubble> =
                                                     recognizePanel(image, reader ?: extraReader, null, true, sx, sy, slice, top, step)
                                                 suspend fun fromModel(): List<Bubble> =
-                                                    checkNotNull(vision).read(image, source, if (translate) target else null, if (webScroll) "webtoon" else readingLayout)
+                                                    checkNotNull(vision).read(
+                                                        image, source, if (translate) target else null,
+                                                        if (webScroll) "webtoon" else readingLayout,
+                                                        seriesGlossary,
+                                                        RectF(
+                                                            0f,
+                                                            ((top - slice.top).toFloat() / slice.height()).coerceIn(0f, 1f),
+                                                            1f,
+                                                            ((minOf(height, top + step) - slice.top).toFloat() / slice.height()).coerceIn(0f, 1f),
+                                                        ),
+                                                    )
                                                         .mapNotNull { (rect, text) ->
                                                             val cy = slice.top + rect.centerY() * sy
                                                             if (cy < top || cy >= top + step) return@mapNotNull null
@@ -243,7 +256,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                                             bubbles = if (translate && vision == null && raw.isNotEmpty()) {
                                                 status = "Translating…"
                                                 raw.chunked(12).flatMap { group ->
-                                                    val result = translateLines(group.map { it.text }, target, source)
+                                                    val result = translateLines(group.map { it.text }, target, source, seriesGlossary)
                                                     detectedLanguage = result.second?.let(org.koitharu.kotatsu.reader.ui.epub.NovelTranslationLanguages::nameOf)
                                                     group.mapIndexed { i, item -> item.copy(text = result.first[i]) }
                                                 }
@@ -418,18 +431,30 @@ internal class PageAssistance(private val activity: ReaderActivity) {
     }
 
     private fun surround(bitmap: Bitmap, r: Rect): Int {
-        fun pixel(x: Int, y: Int) = bitmap.getPixel(x.coerceIn(0, bitmap.width-1), y.coerceIn(0, bitmap.height-1))
-        val samples = (1..5).flatMap { i ->
-            val x = r.left + i*r.width()/6
-            val y = r.top + i*r.height()/6
-            listOf(pixel(x, r.top-2), pixel(x, r.bottom+2), pixel(r.left-2, y), pixel(r.right+2, y))
+        fun pixel(x: Int, y: Int) = bitmap.getPixel(x.coerceIn(0, bitmap.width - 1), y.coerceIn(0, bitmap.height - 1))
+        val insetX = (r.width() * .035f).toInt().coerceAtLeast(1)
+        val insetY = (r.height() * .035f).toInt().coerceAtLeast(1)
+        val left = (r.left + insetX).coerceAtMost(r.right)
+        val right = (r.right - insetX).coerceAtLeast(r.left)
+        val top = (r.top + insetY).coerceAtMost(r.bottom)
+        val bottom = (r.bottom - insetY).coerceAtLeast(r.top)
+        val samples = (1..9).flatMap { i ->
+            val x = left + (right - left) * i / 10
+            val y = top + (bottom - top) * i / 10
+            listOf(pixel(x, top), pixel(x, bottom), pixel(left, y), pixel(right, y))
         }
-        return samples.sortedBy { Color.red(it)*3 + Color.green(it)*6 + Color.blue(it) }[samples.size / 2]
+        // The dominant quantized border color is more robust than selecting a brightness median:
+        // white/colored balloon interiors usually contribute many matching edge pixels.
+        return samples.groupingBy { color ->
+            (Color.red(color) shr 3 shl 10) or (Color.green(color) shr 3 shl 5) or (Color.blue(color) shr 3)
+        }.eachCount().maxByOrNull { it.value }?.key?.let { key ->
+            Color.rgb(((key shr 10) and 31) * 255 / 31, ((key shr 5) and 31) * 255 / 31, (key and 31) * 255 / 31)
+        } ?: Color.WHITE
     }
 
     private suspend fun savePageBand(view: SubsamplingScaleImageView, band: Band, source: String, target: String, bubbles: List<Bubble>) = withContext(Dispatchers.IO) {
         val uri = images[view]?.uri?.toString().orEmpty()
-        val key = "horizontal4|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
+        val key = "miro-vision-v6|$glossarySignature|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
         val name = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         val folder = java.io.File(activity.cacheDir, "reader-lettering").apply { mkdirs() }
         val file = java.io.File(folder, "$name.json")
@@ -443,7 +468,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 
     private suspend fun loadPageBand(view: SubsamplingScaleImageView, band: Band, source: String, target: String): List<Bubble>? = withContext(Dispatchers.IO) {
         val uri = images[view]?.uri?.toString().orEmpty()
-        val key = "horizontal4|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
+        val key = "miro-vision-v6|$glossarySignature|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
         val name = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         val file = java.io.File(java.io.File(activity.cacheDir, "reader-lettering"), "$name.json")
         if (!file.isFile) return@withContext null
@@ -513,21 +538,53 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 
     private val hangul = Regex("[가-힣ㄱ-ㅎㅏ-ㅣᄀ-ᇿ]")
 
-    private suspend fun translateLines(lines: List<String>, target: String, source: String): Pair<List<String>, String?> {
-        val korean = lines.any { hangul.containsMatchIn(it) }
+    /** Match whole Latin words so a glossary entry like "System" does not alter "systematic". */
+    private fun glossarySourceRegex(source: String): Regex {
+        val quoted = Regex.escape(source)
+        val before = if (source.first().isAsciiWordChar()) "(?<![\\p{L}\\p{N}])" else ""
+        val after = if (source.last().isAsciiWordChar()) "(?![\\p{L}\\p{N}])" else ""
+        return Regex(before + quoted + after, RegexOption.IGNORE_CASE)
+    }
+
+    private fun Char.isAsciiWordChar() = this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9'
+
+    private suspend fun translateLines(
+        lines: List<String>,
+        target: String,
+        source: String,
+        glossary: org.koitharu.kotatsu.reader.ui.epub.translate.SeriesGlossary? = null,
+    ): Pair<List<String>, String?> {
+        val entries = glossary?.entries.orEmpty()
+            .filter { it.source.isNotBlank() && it.target.isNotBlank() }
+            .sortedByDescending { it.source.length }
+            .take(80)
+        val replacements = linkedMapOf<String, String>()
+        val protectedLines = lines.map { line ->
+            entries.foldIndexed(line) { index, text, entry ->
+                val token = "MIROTERMZXQ${index}QXZ"
+                replacements[token] = entry.target
+                glossarySourceRegex(entry.source).replace(text, token)
+            }
+        }
+        fun restore(values: List<String>) = values.map { value ->
+            replacements.entries.fold(value) { text, (token, targetText) -> text.replace(token, targetText) }
+        }
+        val korean = protectedLines.any { hangul.containsMatchIn(it) }
         val lang = when {
             source != "auto" -> source
-            korean && lines.all { hangul.containsMatchIn(it) } -> "ko"
+            korean && protectedLines.all { hangul.containsMatchIn(it) } -> "ko"
             else -> null
         }
-        val result = request(lines, target, lang)
-        if (!korean || target.startsWith("ko")) return result
-        val remaining = result.first.indices.filter { hangul.containsMatchIn(result.first[it]) && hangul.containsMatchIn(lines[it]) }
-        if (remaining.isEmpty()) return result
-        val retry = request(remaining.map { lines[it].replace(Regex("\\s+"), " ").trim() }, target, "ko")
+        val result = request(protectedLines, target, lang)
+        if (!korean || target.startsWith("ko")) return restore(result.first) to result.second
+        val remaining = result.first.indices.filter {
+            hangul.containsMatchIn(result.first[it]) && hangul.containsMatchIn(protectedLines[it])
+        }
+        if (remaining.isEmpty()) return restore(result.first) to result.second
+        val retry = request(remaining.map { protectedLines[it].replace(Regex("\\s+"), " ").trim() }, target, "ko")
         val corrected = result.first.toMutableList()
         remaining.forEachIndexed { i, index -> corrected[index] = retry.first[i] }
-        return corrected to "ko"
+        return restore(corrected) to "ko"
     }
 
     private suspend fun recognizePanel(
@@ -639,58 +696,51 @@ internal class PageAssistance(private val activity: ReaderActivity) {
         private var patches = emptyList<Patch>()
         private var lastWidth = 0
 
-        // Lay out at fit-to-width once. Panning and zooming then move the text with the artwork.
+        // Keep every translation anchored to its detected source-text region. Never grow or
+        // relocate a patch: doing so paints over neighboring artwork and makes labels drift
+        // outside their original speech balloon.
         private fun typeset(): List<Patch> {
             val pageWidth = view.width.toFloat()
             val scale = pageWidth / view.sWidth
             val pageHeight = view.sHeight * scale
             val unit = minOf(view.resources.displayMetrics.density, pageWidth / 320f)
-            val occupied = mutableListOf<Patch>()
+            val result = mutableListOf<Patch>()
             for ((box, raw, ground) in labels) {
                 val text = raw.replace(Regex("\\s+"), " ").trim()
                 if (text.isEmpty()) continue
-                val original = RectF(box.left*scale,box.top*scale,box.right*scale,box.bottom*scale)
+                val area = RectF(
+                    (box.left * scale).coerceIn(0f, pageWidth),
+                    (box.top * scale).coerceIn(0f, pageHeight),
+                    (box.right * scale).coerceIn(0f, pageWidth),
+                    (box.bottom * scale).coerceIn(0f, pageHeight),
+                )
+                if (area.width() < 5f || area.height() < 5f) continue
+                val pad = minOf(2f * unit, area.width() * .06f, area.height() * .06f)
+                val innerWidth = (area.width() - 2f * pad).toInt().coerceAtLeast(1)
+                val innerHeight = (area.height() - 2f * pad).toInt().coerceAtLeast(1)
                 val ink = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = if (androidx.core.graphics.ColorUtils.calculateLuminance(ground) > .38) Color.BLACK else Color.WHITE
                     typeface = Typeface.DEFAULT_BOLD
-                    textSize = 13f*unit
+                    textSize = minOf(13f * unit, area.height() * .58f)
                 }
-                val longest = Regex("[\\p{L}\\p{N}'’-]+").findAll(text)
-                    .filter { token -> token.value.none { it.code in 0x3000..0x9fff } }
-                    .maxOfOrNull { ink.measureText(it.value) } ?: 0f
-                val ideal = kotlin.math.sqrt(ink.measureText(text)*ink.textSize*1.65f)
-                val pad = 4f*unit
-                val width = maxOf(original.width(),longest+2*pad+2,ideal.coerceAtMost(pageWidth*.36f)+2*pad)
-                    .coerceAtMost(maxOf(original.width(),pageWidth*.58f)).coerceAtMost(pageWidth)
-                val inner = (width-2*pad).toInt().coerceAtLeast(1)
-                fun wrap() = StaticLayout.Builder.obtain(text,0,text.length,ink,inner)
+                fun wrap() = StaticLayout.Builder.obtain(text, 0, text.length, ink, innerWidth)
                     .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
                     .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED)
                     .setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE)
                     .setIncludePad(false).build()
-                if (longest>inner) ink.textSize *= (inner/longest).coerceAtLeast(.85f)
-                val layout = wrap()
-                val height = maxOf(original.height(),layout.height+2*pad)
-                val x = (original.centerX()-width/2).coerceIn(0f,pageWidth-width)
-                val y = (original.centerY()-height/2).coerceIn(0f,(pageHeight-height).coerceAtLeast(0f))
-                val area = RectF(x,y,x+width,y+height)
-                val offsets = mutableListOf(0f to 0f)
-                for (other in occupied) {
-                    val r = other.area
-                    offsets.add(r.right+unit-x to 0f)
-                    offsets.add(r.left-width-unit-x to 0f)
-                    offsets.add(0f to r.bottom+unit-y)
-                    offsets.add(0f to r.top-height-unit-y)
+                var layout = wrap()
+                // Reduce font size until the complete translation fits the source region.
+                while (layout.height > innerHeight && ink.textSize > 4.5f * unit) {
+                    ink.textSize = maxOf(4.5f * unit, ink.textSize - .5f * unit)
+                    layout = wrap()
                 }
-                val chosen = offsets.sortedBy { (dx,dy) -> dx*dx+dy*dy }.firstOrNull { (dx,dy) ->
-                    val moved = RectF(area).apply { offset(dx,dy) }
-                    moved.left>=0 && moved.top>=0 && moved.right<=pageWidth && moved.bottom<=pageHeight &&
-                        occupied.none { RectF.intersects(it.area,moved) }
+                if (layout.height > innerHeight) {
+                    ink.textSize = maxOf(3f * unit, ink.textSize * innerHeight.toFloat() / layout.height)
+                    layout = wrap()
                 }
-                if (chosen!=null) area.offset(chosen.first,chosen.second)
-                occupied.add(Patch(area,layout,ground))
+                result.add(Patch(area, layout, ground))
             }
-            return occupied
+            return result
         }
 
         override fun draw(canvas: Canvas) {

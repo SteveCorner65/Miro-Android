@@ -144,6 +144,27 @@ class ReaderActivity :
     @Inject
     lateinit var screenOrientationHelper: ScreenOrientationHelper
 
+    @Inject
+    lateinit var glossaryStore: org.koitharu.kotatsu.reader.ui.epub.translate.GlossaryStore
+
+    internal fun pageTranslationGlossary() = viewModel.getMangaOrNull()?.let { glossaryStore.get(it.id) }
+
+    internal fun pageTranslationGlossarySignature(): String =
+        viewModel.getMangaOrNull()?.let { glossaryStore.signature(it.id) }.orEmpty()
+
+    internal fun savePageTranslationGlossary(text: String, retainHonorifics: Boolean) {
+        val manga = viewModel.getMangaOrNull() ?: return
+        val entries = org.koitharu.kotatsu.reader.ui.epub.translate.GlossaryText.parse(text)
+        glossaryStore.save(
+            org.koitharu.kotatsu.reader.ui.epub.translate.SeriesGlossary(
+                series = manga.id.toString(),
+                title = manga.title,
+                retainHonorifics = retainHonorifics,
+                entries = entries,
+            ),
+        )
+    }
+
     private val idlingDetector = IdlingDetector(TimeUnit.SECONDS.toMillis(10), this)
 
     private val viewModel: ReaderViewModel by viewModels()
