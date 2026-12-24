@@ -684,58 +684,51 @@ internal class PageAssistance(private val activity: ReaderActivity) {
         private var patches = emptyList<Patch>()
         private var lastWidth = 0
 
-        // Lay out at fit-to-width once. Panning and zooming then move the text with the artwork.
+        // Keep every translation anchored to its detected source-text region. Never grow or
+        // relocate a patch: doing so paints over neighboring artwork and makes labels drift
+        // outside their original speech balloon.
         private fun typeset(): List<Patch> {
             val pageWidth = view.width.toFloat()
             val scale = pageWidth / view.sWidth
             val pageHeight = view.sHeight * scale
             val unit = minOf(view.resources.displayMetrics.density, pageWidth / 320f)
-            val occupied = mutableListOf<Patch>()
+            val result = mutableListOf<Patch>()
             for ((box, raw, ground) in labels) {
                 val text = raw.replace(Regex("\\s+"), " ").trim()
                 if (text.isEmpty()) continue
-                val original = RectF(box.left*scale,box.top*scale,box.right*scale,box.bottom*scale)
+                val area = RectF(
+                    (box.left * scale).coerceIn(0f, pageWidth),
+                    (box.top * scale).coerceIn(0f, pageHeight),
+                    (box.right * scale).coerceIn(0f, pageWidth),
+                    (box.bottom * scale).coerceIn(0f, pageHeight),
+                )
+                if (area.width() < 5f || area.height() < 5f) continue
+                val pad = minOf(2f * unit, area.width() * .06f, area.height() * .06f)
+                val innerWidth = (area.width() - 2f * pad).toInt().coerceAtLeast(1)
+                val innerHeight = (area.height() - 2f * pad).toInt().coerceAtLeast(1)
                 val ink = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = if (androidx.core.graphics.ColorUtils.calculateLuminance(ground) > .38) Color.BLACK else Color.WHITE
                     typeface = Typeface.DEFAULT_BOLD
-                    textSize = 13f*unit
+                    textSize = minOf(13f * unit, area.height() * .58f)
                 }
-                val longest = Regex("[\\p{L}\\p{N}'’-]+").findAll(text)
-                    .filter { token -> token.value.none { it.code in 0x3000..0x9fff } }
-                    .maxOfOrNull { ink.measureText(it.value) } ?: 0f
-                val ideal = kotlin.math.sqrt(ink.measureText(text)*ink.textSize*1.65f)
-                val pad = 4f*unit
-                val width = maxOf(original.width(),longest+2*pad+2,ideal.coerceAtMost(pageWidth*.36f)+2*pad)
-                    .coerceAtMost(maxOf(original.width(),pageWidth*.58f)).coerceAtMost(pageWidth)
-                val inner = (width-2*pad).toInt().coerceAtLeast(1)
-                fun wrap() = StaticLayout.Builder.obtain(text,0,text.length,ink,inner)
+                fun wrap() = StaticLayout.Builder.obtain(text, 0, text.length, ink, innerWidth)
                     .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
                     .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED)
                     .setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE)
                     .setIncludePad(false).build()
-                if (longest>inner) ink.textSize *= (inner/longest).coerceAtLeast(.85f)
-                val layout = wrap()
-                val height = maxOf(original.height(),layout.height+2*pad)
-                val x = (original.centerX()-width/2).coerceIn(0f,pageWidth-width)
-                val y = (original.centerY()-height/2).coerceIn(0f,(pageHeight-height).coerceAtLeast(0f))
-                val area = RectF(x,y,x+width,y+height)
-                val offsets = mutableListOf(0f to 0f)
-                for (other in occupied) {
-                    val r = other.area
-                    offsets.add(r.right+unit-x to 0f)
-                    offsets.add(r.left-width-unit-x to 0f)
-                    offsets.add(0f to r.bottom+unit-y)
-                    offsets.add(0f to r.top-height-unit-y)
+                var layout = wrap()
+                // Reduce font size until the complete translation fits the source region.
+                while (layout.height > innerHeight && ink.textSize > 4.5f * unit) {
+                    ink.textSize = maxOf(4.5f * unit, ink.textSize - .5f * unit)
+                    layout = wrap()
                 }
-                val chosen = offsets.sortedBy { (dx,dy) -> dx*dx+dy*dy }.firstOrNull { (dx,dy) ->
-                    val moved = RectF(area).apply { offset(dx,dy) }
-                    moved.left>=0 && moved.top>=0 && moved.right<=pageWidth && moved.bottom<=pageHeight &&
-                        occupied.none { RectF.intersects(it.area,moved) }
+                if (layout.height > innerHeight) {
+                    ink.textSize = maxOf(3f * unit, ink.textSize * innerHeight.toFloat() / layout.height)
+                    layout = wrap()
                 }
-                if (chosen!=null) area.offset(chosen.first,chosen.second)
-                occupied.add(Patch(area,layout,ground))
+                result.add(Patch(area, layout, ground))
             }
-            return occupied
+            return result
         }
 
         override fun draw(canvas: Canvas) {
