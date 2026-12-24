@@ -21,7 +21,7 @@ android {
 	namespace = 'org.koitharu.kotatsu'
 
 	defaultConfig {
-		applicationId = 'com.kotatsu.deepsync'
+		applicationId = 'com.stevecorner65.miro'
 		minSdk = 26
 		targetSdk = 37
 		versionCode = 18
