@@ -13,7 +13,13 @@ internal object PageLens {
 	private const val ENDPOINT = "https://lensfrontend-pa.googleapis.com/v1/crupload"
 	// Chromium's public Lens client key; this is not an application credential.
 	private const val CLIENT_KEY = "AIzaSyDr2UxVnv_U85AbhhY8XSHSIavUW0DC-sY"
-	private val client = OkHttpClient()
+	private val client = OkHttpClient.Builder()
+		.connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+		.readTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+		.writeTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+		.callTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+		.retryOnConnectionFailure(true)
+		.build()
 
 	data class Block(val bounds: RectF, val text: String)
 

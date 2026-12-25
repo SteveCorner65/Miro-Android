@@ -50,6 +50,9 @@ internal fun PageAssistanceControls(onStarted: () -> Unit) {
             },
         )
     }
+    if (session.translating && session.hasRetryableFailure) {
+        QsActionRow(R.drawable.ic_retry, "Retry failed panels", session.status) { session.retryFailed() }
+    }
     if (session.translating) QsActionRow(R.drawable.ic_visibility, "Show original", session.status) { session.clear() }
     else session.status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     if (dialog.isEmpty()) return
@@ -127,7 +130,7 @@ internal fun PageAssistanceControls(onStarted: () -> Unit) {
                         Switch(checked = retainHonorifics, onCheckedChange = { retainHonorifics = it })
                     }
                     Text(
-                        "Use | name for character names. These rules apply to AI translation for this series.",
+                        "Use | name for character names. These rules apply to both AI and Standard translation for this series.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
