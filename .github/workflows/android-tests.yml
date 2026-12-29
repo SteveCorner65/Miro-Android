@@ -3,6 +3,9 @@ name: Android unit tests
 # Runs the Android unit-test suite on manual dispatch, and on pull requests that touch android/.
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/miro-translation-overhaul]
+    paths: ['android/**', '.github/workflows/android-tests.yml']
   pull_request:
     paths: ['android/**', '.github/workflows/android-tests.yml']
 
