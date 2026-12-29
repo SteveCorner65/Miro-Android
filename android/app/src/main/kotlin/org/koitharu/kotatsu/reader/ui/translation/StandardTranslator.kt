@@ -11,21 +11,38 @@ import org.json.JSONArray
 import org.koitharu.kotatsu.parsers.util.await
 import org.koitharu.kotatsu.reader.ui.epub.translate.SeriesGlossary
 import java.io.IOException
+import java.util.Collections
+import java.util.LinkedHashMap
 import java.util.concurrent.TimeUnit
 
 /**
- * Isolated non-AI fallback translator using Google's unofficial Chrome dictionary endpoint.
+ * Isolated non-AI fallback translator built around Google's unofficial Chrome dictionary endpoint.
  *
- * Clearly separated from AI Vision providers so it can be replaced later without touching layout,
- * caching, or reader orchestration. Adds:
- * - Explicit OkHttp timeouts and exponential backoff retries on 429/5xx/transient IO failures.
- * - Curated SFX dictionary lookup (avoids absurd literal SFX translations like "SLAM" -> "انتقد").
- * - Case-insensitive, whitespace-tolerant glossary placeholder protection via [GlossaryProtector].
- * - Post-translation validation and targeted retry for untranslated Hangul/English leftovers.
+ * Honest reliability assessment:
+ * `clients5.google.com/translate_a/t?client=dict-chrome-ex` is an undocumented, unguaranteed free
+ * endpoint with no SLA, no scene context awareness, and occasional rate limits (HTTP 429) or
+ * format changes. It is NOT hidden behind infinite retries; failures are logged explicitly via
+ * [TranslationDiagnostics] and surfaced honestly to the reader.
+ *
+ * Practical engineering upgrades over raw calls:
+ * - Pre-processing via [StandardTextPipeline] (OCR repair, ALL-CAPS normalization, idiom rewrites).
+ * - Curated [SfxDictionary] & exact comic idiom lookup before any network request.
+ * - Case-insensitive, whitespace-tolerant [GlossaryProtector] preserving character names & terms.
+ * - Bounded in-memory LRU cache + per-batch deduplication (saves network & avoids re-translating).
+ * - Strict completeness validation & targeted single-line retry for untranslated leftovers.
+ * - Never caches empty, failed, leaked-placeholder, or corrupted outputs.
  */
 internal object StandardTranslator {
 
 	private const val MAX_RETRIES = 2
+	private const val MAX_CACHE_ENTRIES = 600
+
+	private val lineCache: MutableMap<String, String> = Collections.synchronizedMap(
+		object : LinkedHashMap<String, String>(256, 0.75f, true) {
+			override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean =
+				size > MAX_CACHE_ENTRIES
+		},
+	)
 
 	private val client: OkHttpClient by lazy {
 		OkHttpClient.Builder()
@@ -37,7 +54,16 @@ internal object StandardTranslator {
 			.build()
 	}
 
-	data class Result(val texts: List<String>, val detectedLanguage: String?)
+	data class Result(
+		val texts: List<String>,
+		val detectedLanguage: String?,
+		val cacheHits: Int = 0,
+		val incompleteIndices: List<Int> = emptyList(),
+	)
+
+	fun clearCache() {
+		lineCache.clear()
+	}
 
 	suspend fun translateBatch(
 		lines: List<String>,
@@ -45,79 +71,163 @@ internal object StandardTranslator {
 		target: String,
 		source: String,
 		glossary: SeriesGlossary? = null,
+		bandKey: String = "batch",
 	): Result {
 		if (lines.isEmpty()) return Result(emptyList(), null)
 
-		val outputs = MutableList(lines.size) { "" }
-		val pendingIndices = ArrayList<Int>(lines.size)
-		val pendingTexts = ArrayList<String>(lines.size)
+		val startMs = System.currentTimeMillis()
+		val glossarySig = glossary?.entries.orEmpty()
+			.joinToString(";") { "${it.source}=${it.target}" }
+			.hashCode()
+			.toString()
 
-		// Resolve known comic SFX directly to natural Arabic equivalents first.
+		val outputs = MutableList(lines.size) { "" }
+		val uniqueToSend = LinkedHashMap<String, MutableList<Int>>() // cacheKey -> output indices
+		val preprocessedByKey = LinkedHashMap<String, String>()
+		val rawByIndex = Array(lines.size) { "" }
+		var cacheHits = 0
+
 		lines.forEachIndexed { idx, raw ->
-			val cleaned = raw.replace(Regex("\\s+"), " ").trim()
+			val repaired = StandardTextPipeline.repairOcrNoise(raw)
+			rawByIndex[idx] = repaired
 			val kind = kinds.getOrNull(idx) ?: TextKind.SPEECH
-			val sfxMatch = if (kind == TextKind.SFX || SfxDictionary.looksLikeSfx(cleaned)) {
-				SfxDictionary.lookup(cleaned, target)
+
+			// 1. Direct SFX dictionary hit (zero network cost, avoids "BA-DUMP" -> "با-تفريغ").
+			val sfxMatch = if (kind == TextKind.SFX || SfxDictionary.looksLikeSfx(repaired)) {
+				SfxDictionary.lookup(repaired, target)
 			} else null
 			if (sfxMatch != null) {
 				outputs[idx] = sfxMatch
-			} else {
-				pendingIndices += idx
-				pendingTexts += cleaned
+				cacheHits++
+				return@forEachIndexed
+			}
+
+			// 2. Direct exact comic idiom hit (avoids "Piece of cake" -> "قطعة من الكعكة").
+			val idiomMatch = StandardTextPipeline.exactIdiomArabic(repaired, target)
+			if (idiomMatch != null) {
+				outputs[idx] = idiomMatch
+				cacheHits++
+				return@forEachIndexed
+			}
+
+			// 3. Pre-process OCR noise, ALL-CAPS, and inline idioms.
+			val pre = StandardTextPipeline.preprocessForGoogle(repaired, target, glossary)
+			val cacheKey = "$source|$target|$glossarySig|${pre.lowercase()}"
+			val cached = lineCache[cacheKey]
+			if (cached != null && cached.isNotBlank()) {
+				outputs[idx] = cached
+				cacheHits++
+				return@forEachIndexed
+			}
+
+			uniqueToSend.getOrPut(cacheKey) { mutableListOf() }.add(idx)
+			preprocessedByKey[cacheKey] = pre
+		}
+
+		var detected: String? = null
+		val sendKeys = uniqueToSend.keys.toList()
+
+		if (sendKeys.isNotEmpty()) {
+			val sendLines = sendKeys.map { preprocessedByKey.getValue(it) }
+			val protector = GlossaryProtector(glossary)
+			val shielded = protector.protect(sendLines)
+			val hasHangul = shielded.lines.any { ArabicTextRules.containsHangul(it) }
+			val lang = when {
+				source != "auto" -> source
+				hasHangul && shielded.lines.all { ArabicTextRules.containsHangul(it) } -> "ko"
+				else -> null
+			}
+
+			val initial = requestWithRetry(shielded.lines, target, lang, bandKey)
+			val restored = shielded.restore(initial.texts).toMutableList()
+			detected = initial.detectedLanguage
+
+			val targetBase = target.substringBefore('-').lowercase()
+			val retryIndices = restored.indices.filter { i ->
+				val orig = sendLines[i]
+				val trans = restored[i]
+				val leftHangul = hasHangul && !target.startsWith("ko") &&
+					ArabicTextRules.containsHangul(trans) && ArabicTextRules.containsHangul(shielded.lines[i])
+				val leftUntranslated = targetBase == "ar" && orig.any { it.isLetter() } &&
+					!ArabicTextRules.containsArabic(trans) &&
+					trans.equals(orig, ignoreCase = true)
+				val leakedPlaceholder = trans.contains("QZ", ignoreCase = true) && Regex("Q\\s*Z\\s*\\d+\\s*Z\\s*Q", RegexOption.IGNORE_CASE).containsMatchIn(trans)
+				leftHangul || leftUntranslated || leakedPlaceholder
+			}
+
+			if (retryIndices.isNotEmpty()) {
+				val retrySource = if (hasHangul) "ko" else if (source == "auto") "en" else source
+				runCatching {
+					val retryShielded = retryIndices.map { shielded.lines[it] }
+					val retryRes = requestWithRetry(retryShielded, target, retrySource, bandKey)
+					val retryRestored = shielded.restore(retryRes.texts)
+					retryIndices.forEachIndexed { j, origIdx ->
+						val candidate = retryRestored[j]
+						if (candidate.isNotBlank() && (ArabicTextRules.containsArabic(candidate) || targetBase != "ar")) {
+							restored[origIdx] = candidate
+						}
+					}
+					if (detected == null) detected = retryRes.detectedLanguage ?: retrySource
+				}.onFailure { if (it is CancellationException) throw it }
+			}
+
+			// Post-process and store only validated non-broken outputs in cache.
+			sendKeys.forEachIndexed { i, cacheKey ->
+				val finalText = StandardTextPipeline.postprocessArabic(restored[i], target)
+				val indices = uniqueToSend.getValue(cacheKey)
+				val sampleOrig = rawByIndex[indices.first()]
+				val probeBlock = DetectedBlock(
+					box = PixelBox(0f, 0f, 10f, 10f),
+					text = finalText,
+					original = sampleOrig,
+					kind = kinds.getOrNull(indices.first()) ?: TextKind.SPEECH,
+				)
+				val issues = TranslationValidator.validate(listOf(probeBlock), target, glossary)
+				val broken = issues.any {
+					it.code == ValidationIssue.IssueCode.EMPTY ||
+						it.code == ValidationIssue.IssueCode.PLACEHOLDER_LEAK ||
+						it.code == ValidationIssue.IssueCode.UNTRANSLATED_SOURCE
+				}
+				if (!broken && finalText.isNotBlank()) {
+					lineCache[cacheKey] = finalText
+				}
+				for (outIdx in indices) {
+					outputs[outIdx] = finalText
+				}
 			}
 		}
 
-		if (pendingTexts.isEmpty()) return Result(outputs, null)
-
-		val protector = GlossaryProtector(glossary)
-		val shielded = protector.protect(pendingTexts)
-		val hasHangul = shielded.lines.any { ArabicTextRules.containsHangul(it) }
-		val lang = when {
-			source != "auto" -> source
-			hasHangul && shielded.lines.all { ArabicTextRules.containsHangul(it) } -> "ko"
-			else -> null
+		// Final completeness check across all lines.
+		val blocks = lines.mapIndexed { i, orig ->
+			DetectedBlock(
+				box = PixelBox(0f, 0f, 10f, 10f),
+				text = outputs[i],
+				original = orig,
+				kind = kinds.getOrNull(i) ?: TextKind.SPEECH,
+			)
 		}
+		val incomplete = TranslationValidator.validate(blocks, target, glossary)
+			.filter {
+				it.code == ValidationIssue.IssueCode.EMPTY ||
+					it.code == ValidationIssue.IssueCode.PLACEHOLDER_LEAK ||
+					it.code == ValidationIssue.IssueCode.UNTRANSLATED_SOURCE ||
+					it.code == ValidationIssue.IssueCode.MIXED_SCRIPT
+			}.map { it.index }.distinct()
 
-		val initial = requestWithRetry(shielded.lines, target, lang)
-		val restored = shielded.restore(initial.texts).toMutableList()
-		var detected = initial.detectedLanguage
+		val elapsed = System.currentTimeMillis() - startMs
+		TranslationDiagnostics.log(
+			level = if (incomplete.isEmpty()) TranslationDiagnostics.Level.INFO else TranslationDiagnostics.Level.WARN,
+			stage = "standard",
+			provider = "google-unofficial",
+			band = bandKey,
+			durationMs = elapsed,
+			message = "lines=${lines.size}, net=${sendKeys.size}, cacheHits=$cacheHits, incomplete=${incomplete.size}",
+		)
 
-		// Targeted retry for lines where source Korean/CJK or substantial English was left untranslated.
-		val targetBase = target.substringBefore('-').lowercase()
-		val retryIndices = restored.indices.filter { i ->
-			val orig = pendingTexts[i]
-			val trans = restored[i]
-			val leftHangul = hasHangul && !target.startsWith("ko") &&
-				ArabicTextRules.containsHangul(trans) && ArabicTextRules.containsHangul(shielded.lines[i])
-			val leftUntranslated = targetBase == "ar" && orig.any { it.isLetter() } &&
-				!ArabicTextRules.containsArabic(trans) &&
-				trans.equals(orig, ignoreCase = true)
-			leftHangul || leftUntranslated
-		}
-
-		if (retryIndices.isNotEmpty()) {
-			val retrySource = if (hasHangul) "ko" else if (source == "auto") "en" else source
-			runCatching {
-				val retryShielded = retryIndices.map { shielded.lines[it] }
-				val retryRes = requestWithRetry(retryShielded, target, retrySource)
-				val retryRestored = shielded.restore(retryRes.texts)
-				retryIndices.forEachIndexed { j, origIdx ->
-					val candidate = retryRestored[j]
-					if (candidate.isNotBlank() && (ArabicTextRules.containsArabic(candidate) || targetBase != "ar")) {
-						restored[origIdx] = candidate
-					}
-				}
-				if (detected == null) detected = retryRes.detectedLanguage ?: retrySource
-			}.onFailure { if (it is CancellationException) throw it }
-		}
-
-		pendingIndices.forEachIndexed { i, outIdx ->
-			outputs[outIdx] = ArabicTextRules.normalizeOutput(restored[i], target)
-		}
-		return Result(outputs, detected)
+		return Result(outputs, detected, cacheHits, incomplete)
 	}
 
-	private suspend fun requestWithRetry(lines: List<String>, target: String, source: String?): Result =
+	private suspend fun requestWithRetry(lines: List<String>, target: String, source: String?, bandKey: String): Result =
 		withContext(Dispatchers.IO) {
 			var attempt = 0
 			var lastError: Exception? = null
@@ -128,10 +238,18 @@ internal object StandardTranslator {
 					throw e
 				} catch (e: RetryableHttpException) {
 					lastError = e
+					TranslationDiagnostics.log(
+						TranslationDiagnostics.Level.WARN, "standard", "google-unofficial", bandKey,
+						message = "attempt=${attempt + 1} ${e.message}",
+					)
 					if (attempt == MAX_RETRIES) break
 					delay(e.retryAfterMs ?: (900L * (1 shl attempt)))
 				} catch (e: IOException) {
 					lastError = e
+					TranslationDiagnostics.log(
+						TranslationDiagnostics.Level.WARN, "standard", "google-unofficial", bandKey,
+						message = "attempt=${attempt + 1} IO: ${e.javaClass.simpleName}",
+					)
 					if (attempt == MAX_RETRIES) break
 					delay(750L * (1 shl attempt))
 				}
@@ -165,7 +283,7 @@ internal object StandardTranslator {
 			}
 			check(response.isSuccessful) { "Google Translate returned ${response.code}" }
 			val json = JSONArray(response.body.string())
-			check(json.length() == lines.size) { "Translator returned a different number of bubbles" }
+			check(json.length() == lines.size) { "Translator returned ${json.length()} lines for ${lines.size} inputs" }
 			var detected: String? = null
 			val translated = (0 until json.length()).map { i ->
 				val item = json.optJSONArray(i)

@@ -22,6 +22,7 @@ internal fun PageAssistanceControls(onStarted: () -> Unit) {
     val session = reader.pageAssistance
     var dialog by remember { mutableStateOf("") }
     var glossaryEditor by remember { mutableStateOf(false) }
+    var diagnosticsOpen by remember { mutableStateOf(false) }
     var glossaryText by remember { mutableStateOf("") }
     var retainHonorifics by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -52,6 +53,15 @@ internal fun PageAssistanceControls(onStarted: () -> Unit) {
     }
     if (session.translating && session.hasRetryableFailure) {
         QsActionRow(R.drawable.ic_retry, "Retry failed panels", session.status) { session.retryFailed() }
+        if (session.activeProviderIsAi) {
+            QsActionRow(R.drawable.ic_language, "Fallback to Standard", "Keep reading with Google Translate fallback") {
+                session.restartWithMode(forceStandard = true)
+            }
+        } else if (session.hasAiConfigured) {
+            QsActionRow(R.drawable.ic_language, "Retry with AI model", "Switch back to your configured AI vision model") {
+                session.restartWithMode(forceStandard = false)
+            }
+        }
     }
     if (session.translating) QsActionRow(R.drawable.ic_visibility, "Show original", session.status) { session.clear() }
     else session.status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -81,14 +91,19 @@ internal fun PageAssistanceControls(onStarted: () -> Unit) {
                 )) { readingLayout = it }
                 QsActionRow(
                     R.drawable.ic_menu_book,
-                    "Series glossary",
-                    "Keep character names and terms consistent",
+                    "Series glossary & characters",
+                    "Names, terms, and optional male/female tags",
                 ) {
                     val glossary = reader.pageTranslationGlossary()
                     glossaryText = org.koitharu.kotatsu.reader.ui.epub.translate.GlossaryText.format(glossary?.entries.orEmpty())
                     retainHonorifics = glossary?.retainHonorifics == true
                     glossaryEditor = true
                 }
+                QsActionRow(
+                    R.drawable.ic_info,
+                    "Translation diagnostics",
+                    "Inspect stage timings and errors (keys redacted)",
+                ) { diagnosticsOpen = true }
             } else {
                 LanguageChoice("Page language", script, listOf("auto" to "Detect automatically") + NovelTranslationLanguages.all) { script = it }
                 LanguageChoice("Voice language", language, NovelTranslationLanguages.all) { language = it }
@@ -110,11 +125,11 @@ internal fun PageAssistanceControls(onStarted: () -> Unit) {
     if (glossaryEditor) {
         AlertDialog(
             onDismissRequest = { glossaryEditor = false },
-            title = { Text("Series glossary") },
+            title = { Text("Series glossary & characters") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Add one mapping per line. Example: Jinwoo => جين وو | name",
+                        "One mapping per line:\nJinwoo => جين وو | name | male\nCha Hae-In => تشا هاي-إن | name | female\nSystem => النظام",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     OutlinedTextField(
@@ -130,7 +145,7 @@ internal fun PageAssistanceControls(onStarted: () -> Unit) {
                         Switch(checked = retainHonorifics, onCheckedChange = { retainHonorifics = it })
                     }
                     Text(
-                        "Use | name for character names. These rules apply to both AI and Standard translation for this series.",
+                        "Leave gender omitted if unknown — Miro will never guess. Rules apply to both AI and Standard modes.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -145,6 +160,27 @@ internal fun PageAssistanceControls(onStarted: () -> Unit) {
             },
             dismissButton = {
                 TextButton(onClick = { glossaryEditor = false }) { Text("Cancel") }
+            },
+        )
+    }
+    if (diagnosticsOpen) {
+        val report = remember(diagnosticsOpen) {
+            org.koitharu.kotatsu.reader.ui.translation.TranslationDiagnostics.formatReport(30)
+        }
+        AlertDialog(
+            onDismissRequest = { diagnosticsOpen = false },
+            title = { Text("Translation diagnostics") },
+            text = {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    Text(report, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { diagnosticsOpen = false }) { Text("Close") } },
+            dismissButton = {
+                TextButton(onClick = {
+                    org.koitharu.kotatsu.reader.ui.translation.TranslationDiagnostics.clear()
+                    diagnosticsOpen = false
+                }) { Text("Clear log") }
             },
         )
     }

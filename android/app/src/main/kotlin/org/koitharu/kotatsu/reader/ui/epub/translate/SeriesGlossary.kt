@@ -50,6 +50,10 @@ data class GlossaryEntry(
 	@SerialName("source") val source: String,
 	@SerialName("target") val target: String,
 	@SerialName("kind") val kind: String = TERM,
+	/** Optional known grammatical gender ("male" or "female"). Leave null when unknown — never guess. */
+	@SerialName("gender") val gender: String? = null,
+	/** Optional concise role/addressing note (e.g., "formal", "younger sister"). */
+	@SerialName("note") val note: String? = null,
 ) {
 
 	companion object {
@@ -57,32 +61,62 @@ data class GlossaryEntry(
 		const val NAME = "name"
 		const val TERM = "term"
 		const val HONORIFIC = "honorific"
+
+		const val GENDER_MALE = "male"
+		const val GENDER_FEMALE = "female"
+
+		fun normalizeGender(raw: String?): String? = when (raw?.trim()?.lowercase()) {
+			"male", "m", "ذكر", "مذكر" -> GENDER_MALE
+			"female", "f", "أنثى", "انثى", "مؤنث" -> GENDER_FEMALE
+			else -> null
+		}
 	}
 }
 
-/** The glossary as one line per entry for the editor: `source => target`, with `| name` or `| honorific` added. */
+/**
+ * The glossary as one line per entry for the editor:
+ * `source => target`, with optional `| name`, `| honorific`, `| male` or `| female`, and `# note`.
+ */
 object GlossaryText {
 
 	fun format(entries: List<GlossaryEntry>): String = entries.joinToString("\n") { e ->
-		val suffix = if (e.kind == GlossaryEntry.TERM) "" else " | ${e.kind}"
-		"${e.source} => ${e.target}$suffix"
+		buildString {
+			append(e.source)
+			append(" => ")
+			append(e.target)
+			if (e.kind != GlossaryEntry.TERM) append(" | ").append(e.kind)
+			GlossaryEntry.normalizeGender(e.gender)?.let { append(" | ").append(it) }
+			e.note?.trim()?.takeIf { it.isNotEmpty() }?.let { append(" # ").append(it) }
+		}
 	}
 
 	fun parse(text: String): List<GlossaryEntry> = text.lineSequence().mapNotNull { raw ->
-		val line = raw.trim()
-		val arrow = line.indexOf("=>")
-		if (line.isEmpty() || arrow <= 0) return@mapNotNull null
+		val trimmed = raw.trim()
+		val arrow = trimmed.indexOf("=>")
+		if (trimmed.isEmpty() || arrow <= 0) return@mapNotNull null
+
+		var note: String? = null
+		val hash = trimmed.indexOf('#', startIndex = arrow + 2)
+		val line = if (hash >= 0) {
+			note = trimmed.substring(hash + 1).trim().takeIf { it.isNotEmpty() }
+			trimmed.substring(0, hash).trim()
+		} else trimmed
+
 		val source = line.substring(0, arrow).trim()
-		var target = line.substring(arrow + 2).trim()
+		val rhsParts = line.substring(arrow + 2).split('|').map { it.trim() }.filter { it.isNotEmpty() }
+		val target = rhsParts.firstOrNull().orEmpty()
 		var kind = GlossaryEntry.TERM
-		val bar = target.lastIndexOf('|')
-		if (bar >= 0) {
-			val tag = target.substring(bar + 1).trim().lowercase()
-			if (tag == GlossaryEntry.NAME || tag == GlossaryEntry.HONORIFIC) {
-				kind = tag
-				target = target.substring(0, bar).trim()
+		var gender: String? = null
+		for (tagRaw in rhsParts.drop(1)) {
+			val tag = tagRaw.lowercase()
+			when {
+				tag == GlossaryEntry.NAME || tag == GlossaryEntry.HONORIFIC || tag == GlossaryEntry.TERM -> kind = tag
+				GlossaryEntry.normalizeGender(tag) != null -> {
+					gender = GlossaryEntry.normalizeGender(tag)
+					if (kind == GlossaryEntry.TERM) kind = GlossaryEntry.NAME
+				}
 			}
 		}
-		if (source.isEmpty() || target.isEmpty()) null else GlossaryEntry(source, target, kind)
+		if (source.isEmpty() || target.isEmpty()) null else GlossaryEntry(source, target, kind, gender, note)
 	}.distinctBy { it.source }.toList()
 }

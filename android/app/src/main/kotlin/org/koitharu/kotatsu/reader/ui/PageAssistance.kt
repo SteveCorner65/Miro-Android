@@ -40,7 +40,7 @@ import kotlin.math.max
 
 internal class PageAssistance(private val activity: ReaderActivity) {
 	companion object {
-		private const val CACHE_VERSION = "miro-vision-v7"
+		private const val CACHE_VERSION = "miro-vision-v8"
 		private const val MAX_PATCH_CACHE_KB = 24 * 1024 // 24 MB cap for cleaned patch bitmaps
 		private const val MAX_INPAINT_WORK_EDGE = 520
 		private const val MAX_AUTO_RETRIES = 3
@@ -75,6 +75,10 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 		/** Page-coordinate rectangle where the alpha-masked cleaned patch bitmap is drawn. */
 		val patchRect: RectF? = null,
 		val patchKey: String? = null,
+		val speaker: String = "",
+		val speakerGender: String = "unknown",
+		val listenerGender: String = "unknown",
+		val tone: String = "",
 	)
 
 	private val prefs = activity.getSharedPreferences("reader_languages", 0)
@@ -83,6 +87,8 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 	var status by mutableStateOf<String?>(null)
 	var detectedLanguage by mutableStateOf<String?>(null)
 	var hasRetryableFailure by mutableStateOf(false)
+	var activeProviderIsAi by mutableStateOf(false)
+	var hasAiConfigured by mutableStateOf(false)
 	var script = prefs.getString("script", "auto") ?: "auto"
 	var language = prefs.getString("language", "en") ?: "en"
 	var readingLayout = prefs.getString("layout", "auto") ?: "auto"
@@ -111,6 +117,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 		status = null
 		detectedLanguage = null
 		hasRetryableFailure = false
+		activeProviderIsAi = false
 		active = false
 		translating = false
 	}
@@ -123,6 +130,12 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 		retryNonce++
 	}
 
+	/** One-tap switch to Standard fallback (or back to AI) without losing reading position or overwriting saved AI config. */
+	fun restartWithMode(forceStandard: Boolean) {
+		if (!active) return
+		run(script, language, translate = true, layout = readingLayout, forceStandard = forceStandard)
+	}
+
 	private val promotion = Regex(
 		"""(?i)\b(?:https?://|www\.|discord\s*\.\s*gg|[\w-]+\.(?:com|net|org|xyz|io|gg|me|to)\b|(?:join|visit) (?:our |us on )?discord|follow us on|support us on|download (?:our|the) app|read (?:more|ahead|early chapters|the latest chapters) (?:on|at)|scan (?:the |this )?qr code|paid advertisement|sponsored by)""",
 	)
@@ -133,7 +146,13 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 	fun savedLayout(t: Boolean) = prefs.getString("layout_$t", prefs.getString("layout", "auto")) ?: "auto"
 	fun startSaved(t: Boolean) = run(savedScript(t), savedLanguage(t), t, savedLayout(t))
 
-	fun run(source: String, target: String, translate: Boolean, layout: String = readingLayout) {
+	fun run(
+		source: String,
+		target: String,
+		translate: Boolean,
+		layout: String = readingLayout,
+		forceStandard: Boolean = false,
+	) {
 		clear()
 		script = source
 		language = target
@@ -149,12 +168,15 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 		status = "Reading text…"
 		val seriesGlossary = if (translate) activity.pageTranslationGlossary() else null
 		glossarySignature = if (translate) activity.pageTranslationGlossarySignature() else ""
-		contextMemory.resetIfChanged("$source|$target|$glossarySignature|$layout")
+		contextMemory.resetIfChanged("$source|$target|$glossarySignature|$layout", seriesGlossary)
 
 		job = activity.lifecycleScope.launch {
 			try {
-				val vision = ReaderVision.load(activity, translate)
-				val providerSig = vision?.cacheSignature ?: "standard-google"
+				val loadedVision = ReaderVision.load(activity, translate)
+				hasAiConfigured = loadedVision != null
+				val vision = if (forceStandard) null else loadedVision
+				activeProviderIsAi = vision != null && translate
+				val providerSig = vision?.cacheSignature ?: "standard-google-v2"
 				var speechFallback: String? = null
 				val visionSlot = Semaphore(1)
 				fun switchToLocal(reason: String) {
@@ -182,8 +204,9 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 				var batch = 0
 				var wasPaused = false
 				val webScroll = activity.speechWebtoon
-				// Limit concurrent AI calls to 2 to avoid 429/503 contention on mobile connections.
-				val parallel = Semaphore(if (vision != null && translate) 2 else 3)
+				// Serialize AI Vision calls (1 permit) so each band receives verified speakers, genders,
+				// and dialogue context from the preceding band — also avoids 429/503 contention.
+				val parallel = Semaphore(if (vision != null && translate) 1 else 3)
 				val running = mutableMapOf<Band, Job>()
 				val lookAhead = Semaphore(1)
 				val retryAfter = mutableMapOf<Band, Long>()
@@ -297,6 +320,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 															glossary = seriesGlossary,
 															focusRegion = focus,
 															sceneContext = sceneCtx,
+															bandKey = bandCacheKey,
 														).filter { block ->
 															val cy = slice.top + block.box.centerY * sy
 															cy >= top && cy < top + step &&
@@ -304,19 +328,20 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 																!promotion.containsMatchIn(block.original)
 														}
 
-														// Validate AI output and run one fast text-only repair pass for any mixed/untranslated items.
+														// Validate AI output and run one fast text-only repair pass for any mixed/untranslated/duplicate items.
 														val repaired = if (translate && rawDetected.isNotEmpty()) {
 															val issues = TranslationValidator.validate(rawDetected, target, seriesGlossary)
 															val repairIds = issues.filter {
 																it.code == ValidationIssue.IssueCode.EMPTY ||
 																	it.code == ValidationIssue.IssueCode.PLACEHOLDER_LEAK ||
 																	it.code == ValidationIssue.IssueCode.UNTRANSLATED_SOURCE ||
-																	it.code == ValidationIssue.IssueCode.MIXED_SCRIPT
+																	it.code == ValidationIssue.IssueCode.MIXED_SCRIPT ||
+																	it.code == ValidationIssue.IssueCode.DUPLICATE_SUSPECT
 															}.map { it.index }.distinct()
 															if (repairIds.isNotEmpty()) {
 																val flagged = repairIds.map { it to rawDetected[it] }
 																val fixes = runCatching {
-																	vision.repairTranslations(flagged, target, seriesGlossary, sceneCtx)
+																	vision.repairTranslations(flagged, target, seriesGlossary, sceneCtx, bandCacheKey)
 																}.getOrElse { e ->
 																	if (e is CancellationException) throw e
 																	emptyMap()
@@ -337,6 +362,10 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 																	original = b.original,
 																	kind = b.kind,
 																	angle = b.angle,
+																	speaker = b.speaker,
+																	speakerGender = b.speakerGender,
+																	listenerGender = b.listenerGender,
+																	tone = b.tone,
 																)
 															}
 														}
@@ -349,6 +378,10 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 																	original = b.original,
 																	kind = b.kind,
 																	angle = b.angle,
+																	speaker = b.speaker,
+																	speakerGender = b.speakerGender,
+																	listenerGender = b.listenerGender,
+																	tone = b.tone,
 																)
 															}, sx, sy, slice.top, bandCacheKey)
 														}
@@ -380,7 +413,11 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 															activity.readerMode == null && height.toFloat() / width.toFloat() >= 2.2f)
 													val detected = blocks.filterNot { promotion.containsMatchIn(it.text) }
 													val cjkPage = detected.any { item -> item.text.any(::isJapaneseCharacter) }
-													val grouped = if (cjkPage && vision == null) mergeVerticalColumns(detected) else detected
+													val grouped = when {
+														vision != null -> detected
+														cjkPage -> mergeVerticalColumns(detected)
+														else -> mergeNearbyBalloonLines(detected)
+													}
 													val verticalCjk = detected.any { item ->
 														item.text.any(::isJapaneseCharacter) && item.area.height() >= item.area.width() * 1.15f
 													}
@@ -408,11 +445,22 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 
 													bubbles = if (translate && vision == null && raw.isNotEmpty()) {
 														status = "Translating…"
+														// Classify OCR blocks BEFORE inpainting so SFX and narration are NOT cleaned as speech balloons!
+														val preClassified = raw.map { item ->
+															val kindGuess = RegionClassifier.classify(
+																originalText = item.text,
+																box = PixelBox(item.area.left, item.area.top, item.area.right, item.area.bottom),
+																balloonDetected = false,
+																isRectangularBox = false,
+																imageWidth = width,
+															)
+															item.copy(kind = kindGuess)
+														}
 														val cleanedRaw = withContext(Dispatchers.Default) {
-															buildCleanedBubbles(image, raw, sx, sy, slice.top, bandCacheKey)
+															buildCleanedBubbles(image, preClassified, sx, sy, slice.top, bandCacheKey)
 														}
 														cleanedRaw.chunked(12).flatMap { group ->
-															val classifiedKinds = group.map { item ->
+															val finalKinds = group.map { item ->
 																RegionClassifier.classify(
 																	originalText = item.text,
 																	box = PixelBox(item.area.left, item.area.top, item.area.right, item.area.bottom),
@@ -423,10 +471,11 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 															}
 															val result = StandardTranslator.translateBatch(
 																lines = group.map { it.text },
-																kinds = classifiedKinds,
+																kinds = finalKinds,
 																target = target,
 																source = source,
 																glossary = seriesGlossary,
+																bandKey = bandCacheKey,
 															)
 															result.detectedLanguage?.let { code ->
 																detectedLanguage = NovelTranslationLanguages.nameOf(code)
@@ -435,7 +484,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 																item.copy(
 																	original = item.text,
 																	text = result.texts[i],
-																	kind = classifiedKinds[i],
+																	kind = finalKinds[i],
 																)
 															}
 														}
@@ -444,8 +493,14 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 													if (pages[v] != id) return
 													if (translate) {
 														contextMemory.record(bandCacheKey, bubbles.map { it.toDetectedBlock() })
-														// Save BOTH AI Vision and Standard results to disk cache so scrolling back or reopening is instant!
-														val safeToCache = target.startsWith("ko") || bubbles.none { ArabicTextRules.containsHangul(it.text) }
+														// Validate before caching: NEVER persist empty, leaked-placeholder, or untranslated garbage!
+														val issues = TranslationValidator.validate(bubbles.map { it.toDetectedBlock() }, target, seriesGlossary)
+														val hardIssues = issues.count {
+															it.code == ValidationIssue.IssueCode.EMPTY ||
+																it.code == ValidationIssue.IssueCode.PLACEHOLDER_LEAK ||
+																it.code == ValidationIssue.IssueCode.UNTRANSLATED_SOURCE
+														}
+														val safeToCache = hardIssues == 0 && (target.startsWith("ko") || bubbles.none { ArabicTextRules.containsHangul(it.text) })
 														if (safeToCache) savePageBand(v, band, source, target, providerSig, bubbles)
 													}
 												}
@@ -455,9 +510,19 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 										}
 
 										cache.put(band, bubbles)
+										val bandIssues = if (translate) {
+											TranslationValidator.validate(bubbles.map { it.toDetectedBlock() }, target, seriesGlossary)
+												.filter {
+													it.code == ValidationIssue.IssueCode.EMPTY ||
+														it.code == ValidationIssue.IssueCode.PLACEHOLDER_LEAK ||
+														it.code == ValidationIssue.IssueCode.UNTRANSLATED_SOURCE ||
+														it.code == ValidationIssue.IssueCode.MIXED_SCRIPT
+												}
+										} else emptyList()
 										failureCounts.remove(band)
 										retryAfter.remove(band)
-										if (failureCounts.isEmpty()) hasRetryableFailure = false
+										if (failureCounts.isEmpty() && bandIssues.isEmpty()) hasRetryableFailure = false
+										else if (bandIssues.isNotEmpty()) hasRetryableFailure = true
 
 										if (translate && pages[v] == id && v.isShown) {
 											val layer = Letters(v, id, bubbles, target)
@@ -467,10 +532,15 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 											attached[band] = v to layer
 											layers.add(v to layer)
 											if (!ahead) {
+												// Honest status: never declare full success when bubbles failed validation!
 												status = when {
 													bubbles.isEmpty() -> "No text in this panel"
+													bandIssues.isNotEmpty() && vision != null ->
+														"AI · ${bandIssues.size} bubble(s) need review"
+													bandIssues.isNotEmpty() ->
+														"Standard · ${bandIssues.size} bubble(s) incomplete"
 													vision != null -> "AI translated · ${vision.modelId}"
-													else -> "Translated · standard fallback"
+													else -> "Translated · Standard fallback"
 												}
 											}
 										}
@@ -482,6 +552,13 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 											failureCounts[band] = count
 											val retryable = if (vision != null) isRetryableVisionFailure(e) else true
 											val reason = if (vision != null) visionFailureReason(e) else "Translation error"
+											org.koitharu.kotatsu.reader.ui.translation.TranslationDiagnostics.log(
+												org.koitharu.kotatsu.reader.ui.translation.TranslationDiagnostics.Level.ERROR,
+												stage = "band",
+												provider = if (vision != null) vision.modelId else "google-unofficial",
+												band = "${band.id}:${band.row}",
+												message = "$reason (attempt $count)",
+											)
 											if (retryable && count <= MAX_AUTO_RETRIES) {
 												val backoffMs = when (count) {
 													1 -> 2_500L
@@ -495,7 +572,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 												// Pause auto-retry after bounded attempts (NEVER permanent Long.MAX_VALUE lockout!).
 												retryAfter[band] = SystemClock.elapsedRealtime() + 60_000L
 												hasRetryableFailure = true
-												status = "$reason. Tap Retry to try again."
+												status = "$reason. Tap Retry or switch mode."
 											}
 											return
 										}
@@ -646,6 +723,10 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 		original = original,
 		kind = kind,
 		angle = angle,
+		speaker = speaker,
+		speakerGender = speakerGender,
+		listenerGender = listenerGender,
+		tone = tone,
 	)
 
 	/**
@@ -801,7 +882,11 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 					.put("paper", b.paper)
 					.put("ink", b.ink)
 					.put("outline", b.outline)
-					.put("mode", b.inpaintMode.wireName),
+					.put("mode", b.inpaintMode.wireName)
+					.put("spk", b.speaker)
+					.put("spkG", b.speakerGender)
+					.put("lisG", b.listenerGender)
+					.put("tone", b.tone),
 			)
 		}
 		file.writeText(json.toString())
@@ -838,9 +923,71 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 					ink = item.optInt("ink", Color.BLACK),
 					outline = item.optInt("outline", Color.TRANSPARENT),
 					inpaintMode = InpaintMode.fromWire(item.optString("mode")),
+					speaker = item.optString("spk"),
+					speakerGender = item.optString("spkG", "unknown").ifBlank { "unknown" },
+					listenerGender = item.optString("lisG", "unknown").ifBlank { "unknown" },
+					tone = item.optString("tone"),
 				)
 			}
 		}.getOrNull()
+	}
+
+	/**
+	 * Groups vertically stacked English/Latin/Korean OCR blocks that belong to the same speech balloon
+	 * (ML Kit frequently splits multi-line balloon sentences into separate textBlocks).
+	 * Never merges blocks that look like standalone SFX or have wide horizontal separation.
+	 */
+	private fun mergeNearbyBalloonLines(input: List<Bubble>): List<Bubble> {
+		if (input.size < 2) return input
+		val sorted = input.sortedWith(compareBy({ it.area.top }, { it.area.left }))
+		val used = BooleanArray(sorted.size)
+		val merged = ArrayList<Bubble>(sorted.size)
+
+		for (i in sorted.indices) {
+			if (used[i]) continue
+			val seed = sorted[i]
+			val seedIsSfx = org.koitharu.kotatsu.reader.ui.translation.SfxDictionary.looksLikeSfx(seed.text)
+			if (seedIsSfx) {
+				used[i] = true
+				merged += seed
+				continue
+			}
+			val group = mutableListOf(seed)
+			used[i] = true
+			var combinedBounds = RectF(seed.area)
+			var changed: Boolean
+			do {
+				changed = false
+				val avgLineH = group.map { it.area.height() }.average().toFloat().coerceAtLeast(8f)
+				for (j in sorted.indices) {
+					if (used[j]) continue
+					val cand = sorted[j]
+					if (org.koitharu.kotatsu.reader.ui.translation.SfxDictionary.looksLikeSfx(cand.text)) continue
+					val vGap = cand.area.top - combinedBounds.bottom
+					val vOverlap = minOf(cand.area.bottom, combinedBounds.bottom) - maxOf(cand.area.top, combinedBounds.top)
+					val closeVertically = vGap in (-avgLineH * 0.4f)..(avgLineH * 0.65f) || vOverlap > 0f
+					val hOverlap = (minOf(cand.area.right, combinedBounds.right) - maxOf(cand.area.left, combinedBounds.left)).coerceAtLeast(0f)
+					val minW = minOf(cand.area.width(), combinedBounds.width()).coerceAtLeast(1f)
+					val centeredAligned = kotlin.math.abs(cand.area.centerX() - combinedBounds.centerX()) <= maxOf(cand.area.width(), combinedBounds.width()) * 0.36f
+					val similarHeight = maxOf(cand.area.height(), avgLineH) <= minOf(cand.area.height(), avgLineH) * 2.4f
+					if (closeVertically && similarHeight && (hOverlap / minW >= 0.45f || centeredAligned)) {
+						group += cand
+						combinedBounds.union(cand.area)
+						used[j] = true
+						changed = true
+					}
+				}
+			} while (changed)
+
+			if (group.size == 1) {
+				merged += seed
+			} else {
+				val ordered = group.sortedWith(compareBy({ it.area.top }, { it.area.left }))
+				val joinedText = ordered.joinToString(" ") { it.text.trim() }
+				merged += seed.copy(area = combinedBounds, text = joinedText)
+			}
+		}
+		return merged
 	}
 
 	private fun recognizer(source: String) = when (source) {

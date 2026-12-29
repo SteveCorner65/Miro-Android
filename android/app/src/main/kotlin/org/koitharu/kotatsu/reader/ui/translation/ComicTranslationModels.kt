@@ -114,6 +114,14 @@ data class DetectedBlock(
 	val original: String = "",
 	val kind: TextKind = TextKind.SPEECH,
 	val angle: Float = 0f,
+	/** Optional speaker name or short descriptor identified from visual/dialogue context. */
+	val speaker: String = "",
+	/** "male", "female", or "unknown" (never guess when evidence is missing). */
+	val speakerGender: String = "unknown",
+	/** "male", "female", or "unknown" for the addressee (drives Arabic أنت/أنتِ agreement). */
+	val listenerGender: String = "unknown",
+	/** Optional emotional tone cue (e.g., "angry", "sarcastic", "polite", "whisper"). */
+	val tone: String = "",
 )
 
 /** Result of validation for one translated block. */
