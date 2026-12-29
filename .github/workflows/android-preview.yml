@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
   # Temporary build verification for the Miro translation-quality branch.
   push:
-    branches: [desktop, rebuild/miro-yugen-0.1.8, feature/miro-translation-quality]
+    branches: [desktop, rebuild/miro-yugen-0.1.8, feature/miro-translation-quality, feature/miro-translation-overhaul]
     paths: ['android/**', '.github/workflows/android-preview.yml']
 
 permissions:
